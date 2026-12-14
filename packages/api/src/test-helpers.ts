@@ -1,0 +1,138 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type { Session } from "@jamcas-boutique/auth";
+import { createDb, type Database } from "@jamcas-boutique/db";
+import { user } from "@jamcas-boutique/db/schema/auth";
+import { branches, userRoles } from "@jamcas-boutique/db/schema/branches";
+import { sql } from "drizzle-orm";
+
+import type { StaffRole } from "./authz";
+import { appRouter } from "./routers/index";
+
+/**
+ * Resolve the test database URL.
+ *
+ * CI can inject DATABASE_URL. Locally the worktree keeps it in packages/db/.env
+ * (or packages/api/.env), so fall back to reading those files instead of
+ * requiring varlock in the API package.
+ */
+export function resolveDatabaseUrl(): string {
+	if (process.env.DATABASE_URL) {
+		return process.env.DATABASE_URL;
+	}
+
+	const candidates = [
+		join(import.meta.dir, "../.env"),
+		join(import.meta.dir, "../../db/.env"),
+	];
+	for (const file of candidates) {
+		try {
+			const match = readFileSync(file, "utf8").match(/^DATABASE_URL=(.+)$/m);
+			if (match?.[1]) {
+				return match[1].trim();
+			}
+		} catch {
+			// Try the next candidate.
+		}
+	}
+
+	throw new Error(
+		"DATABASE_URL is not set and no local .env file was found for the API tests",
+	);
+}
+
+export function createTestDb(): Database {
+	return createDb({ DATABASE_URL: resolveDatabaseUrl() });
+}
+
+/** Clean slate between tests; same isolated database as packages/db tests. */
+export async function resetDatabase(db: Database) {
+	await db.execute(sql`
+		TRUNCATE TABLE
+			"stock_transfer_items",
+			"stock_transfers",
+			"stock_movements",
+			"inventory",
+			"product_occasions",
+			"product_images",
+			"product_variants",
+			"products",
+			"occasions",
+			"categories",
+			"user_roles",
+			"branches",
+			"user",
+			"session",
+			"account",
+			"verification"
+		RESTART IDENTITY CASCADE
+	`);
+}
+
+/**
+ * Minimal Better Auth session for service/router tests. Tests only need the
+ * user id; authz never trusts anything else from the session.
+ */
+export function testSession(userId: string): Session {
+	return {
+		user: {
+			id: userId,
+			name: `Test ${userId.slice(-6)}`,
+			email: `${userId}@example.com`,
+			emailVerified: false,
+			image: null,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		},
+		session: {
+			id: `session-${userId}`,
+			token: `token-${userId}`,
+			userId,
+			expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+			createdAt: new Date(),
+			updatedAt: new Date(),
+			ipAddress: null,
+			userAgent: "bun-test",
+		},
+	} as unknown as Session;
+}
+
+/** Unwrap a single-row result without non-null assertions. */
+export function one<T>(rows: readonly T[]): T {
+	const [row] = rows;
+	if (!row) {
+		throw new Error("Expected one row");
+	}
+	return row;
+}
+
+export async function createBranch(db: Database, name: string) {
+	return one(await db.insert(branches).values({ name }).returning());
+}
+
+/** Insert a Better Auth user plus a user_roles assignment. */
+export async function createStaff(
+	db: Database,
+	input: { role: StaffRole; branchId: string | null; userId?: string },
+) {
+	const userId = input.userId ?? `staff-${randomUUID()}`;
+	await db.insert(user).values({
+		id: userId,
+		name: `Staff ${userId.slice(-6)}`,
+		email: `${userId}@example.com`,
+	});
+	await db.insert(userRoles).values({
+		userId,
+		role: input.role,
+		branchId: input.branchId,
+	});
+
+	return { userId, session: testSession(userId) };
+}
+
+/** tRPC caller for in-process router tests. */
+export function createCaller(db: Database, session: Session | null = null) {
+	return appRouter.createCaller({ db, session });
+}

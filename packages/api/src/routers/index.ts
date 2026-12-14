@@ -1,4 +1,7 @@
 import { authedProcedure, publicProcedure, router } from "../index";
+import { catalogueRouter } from "./catalogue";
+import { inventoryRouter } from "./inventory";
+import { transfersRouter } from "./transfers";
 
 export const appRouter = router({
 	// Public: unauthenticated health check used by the API status widget.
@@ -11,5 +14,8 @@ export const appRouter = router({
 			user: ctx.session.user,
 		};
 	}),
+	catalogue: catalogueRouter,
+	inventory: inventoryRouter,
+	transfers: transfersRouter,
 });
 export type AppRouter = typeof appRouter;
