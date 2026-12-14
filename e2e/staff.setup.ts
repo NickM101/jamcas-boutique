@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 import { expect, type Page, test as setup } from "@playwright/test";
 
+import {
+	ensureCustomerProfile,
+	LOYALTY_CUSTOMER_IDENTITY_FILE,
+	type LoyaltyCustomerIdentity,
+	uniqueCustomerPhone,
+} from "./loyalty-db";
 import { assignRoleByEmail } from "./staff-db";
 
 /**
@@ -13,7 +19,8 @@ import { assignRoleByEmail } from "./staff-db";
  * The staff user gets an OWNER assignment (still recorded against the seeded
  * main branch) because the transfer spec must dispatch from one branch and
  * receive at the other. OWNER is the only role that reaches every branch under
- * P-007; the customer user gets no assignment at all.
+ * P-007; the customer user gets no assignment at all, but its customer profile
+ * gets a per-run phone so the loyalty specs can attach it at the POS.
  */
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:3000";
@@ -67,7 +74,19 @@ setup("create a staff session", async ({ page }) => {
 setup("create a signed-in customer session", async ({ page }) => {
 	await mkdir(AUTH_DIR, { recursive: true });
 
-	await signUp(page, "customer");
+	const email = await signUp(page, "customer");
+	const identity: LoyaltyCustomerIdentity = {
+		email,
+		fullName: "E2E Loyalty Customer",
+		phone: uniqueCustomerPhone(),
+	};
+	// The loyalty specs attach this profile at the POS by phone and then read
+	// its account page, so persist the identity next to the storage state.
+	await ensureCustomerProfile(identity);
+	await writeFile(
+		LOYALTY_CUSTOMER_IDENTITY_FILE,
+		JSON.stringify(identity, null, 2),
+	);
 
 	await page.context().storageState({ path: CUSTOMER_STATE });
 });

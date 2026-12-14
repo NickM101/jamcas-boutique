@@ -15,6 +15,8 @@ import { defineConfig, devices } from "@playwright/test";
 //   between the customer storageState and a second staff browser context.
 // - customer: the online checkout / order history specs. They need the saved
 //   customer session, so they depend on setup and reuse customer.json.
+// - loyalty: the POS earning/redemption and customer loyalty account specs.
+//   They act as the same customer, so they run after the customer project.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -37,6 +39,7 @@ export default defineConfig({
 				"**/staff-*.spec.ts",
 				"**/reservation-lifecycle.spec.ts",
 				"**/online-checkout.spec.ts",
+				"**/loyalty.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -63,6 +66,15 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				storageState: "e2e/.auth/customer.json",
 			},
+		},
+		{
+			// Runs after the customer project: both act as the same customer
+			// account, and online checkout also awards points for it. Waiting
+			// keeps the loyalty balance-delta assertions deterministic.
+			name: "loyalty",
+			testMatch: "**/loyalty.spec.ts",
+			dependencies: ["setup", "customer"],
+			use: { ...devices["Desktop Chrome"] },
 		},
 	],
 	webServer: [
