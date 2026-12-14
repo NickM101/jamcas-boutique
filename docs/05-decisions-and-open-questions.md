@@ -30,6 +30,24 @@
 | D-024 | Deploy web on Vercel, API on Fly.io, database on Neon, images on Cloudinary                                                                                    | Confirmed                                                |
 | D-025 | Use Paystack (M-Pesa, cards) instead of direct M-Pesa Daraja for MVP payments                                                                                  | Confirmed                                                |
 | D-026 | Guardrails: CI (lint/typecheck/test/db-check/build), lefthook pre-commit (Biome, typecheck, gitleaks), PR template, Dependabot, default-secure tRPC procedures | In place                                                 |
+| D-027 | Trunk-based branching on `master` with short-lived feature worktrees                                                                                           | Confirmed                                                |
+
+## Proposed decisions (pending owner confirmation)
+
+These defaults unblock the catalogue + inventory slice. They are recorded so dependent
+work can proceed; confirm or reverse each one before the affected migration ships.
+
+| ID    | Decision                                                                                                                                                                                                                                      | Status   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| P-001 | Money is stored as integer minor units (KES cents) in Postgres and formatted only at the UI edge. No floating-point arithmetic.                                                                                                               | Proposed |
+| P-002 | MVP inventory is quantity-tracked per variant + branch (`inventory.quantity_on_hand`, `quantity_reserved`). Serialized garment tracking is deferred. `quantity_reserved` is a projection updated only inside allocation/release transactions. | Proposed |
+| P-003 | Products carry a base price; variants may override it and may carry an optional cost. Style number stays on the product, SKU on the variant.                                                                                                  | Proposed |
+| P-004 | No supplier or purchase-order management in MVP. Stock enters through audited `stock_movements` of type `RECEIPT` with an external reference.                                                                                                 | Proposed |
+| P-005 | Returns, exchanges and refunds are deferred until the return rules are defined; no return tables in this slice.                                                                                                                               | Proposed |
+| P-006 | Damaged, missing and display stock are represented as audited `ADJUSTMENT` movements with a reason code; display holds use reserved quantity.                                                                                                 | Proposed |
+| P-007 | MVP authorization uses Better Auth users plus `user_roles` (role enum `OWNER`/`MANAGER`/`SALES`/`INVENTORY`, optional branch scope; `NULL` branch scope means all branches). No fine-grained permissions table yet.                           | Proposed |
+| P-008 | Stock transfers use single receipt in MVP (no partial receiving). Destination stock increases only when receipt is confirmed.                                                                                                                 | Proposed |
+| P-009 | Test stack: `bun test` for packages, Vitest + Testing Library for React components, Playwright for end-to-end flows.                                                                                                                          | Proposed |
 
 ## Open questions requiring decisions before relevant implementation
 
