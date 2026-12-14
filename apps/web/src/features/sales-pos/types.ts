@@ -153,6 +153,8 @@ export type CreatePosValues = {
 	idempotencyKey: string;
 	items: Array<{ variantId: string; quantity: number }>;
 	payments: Array<{ method: PosPaymentMethod; amountMinor: number }>;
+	customerProfileId?: string;
+	loyaltyPoints?: number;
 	reservationId?: string;
 	discountMinor?: number;
 	discountReason?: string;

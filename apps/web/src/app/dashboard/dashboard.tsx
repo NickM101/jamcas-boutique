@@ -9,13 +9,17 @@ import {
 } from "@jamcas-boutique/ui/components/card";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import Link from "next/link";
-
+import { formatPoints } from "@/features/loyalty/format";
 import { formatAppointmentDateTime } from "@/features/reservations/format";
 import { RESERVATION_STATUS_LABELS } from "@/features/reservations/status";
 import type { ReservationStatus } from "@/features/reservations/types";
 import type { authClient } from "@/lib/auth-client";
 
-import { useAccountOverview, useDashboardReservations } from "./use-dashboard";
+import {
+	useAccountOverview,
+	useDashboardLoyalty,
+	useDashboardReservations,
+} from "./use-dashboard";
 
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "READY"] as const;
 
@@ -58,6 +62,7 @@ export default function Dashboard({
 }) {
 	const account = useAccountOverview();
 	const reservations = useDashboardReservations();
+	const loyalty = useDashboardLoyalty();
 
 	const roles = account.data?.roles ?? [];
 	const activeReservation = (reservations.data ?? []).find((reservation) =>
@@ -161,6 +166,47 @@ export default function Dashboard({
 								</div>
 							</>
 						)}
+					</CardContent>
+				</Card>
+
+				<Card>
+					<CardHeader>
+						<CardTitle>Loyalty points</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-3">
+						{loyalty.isPending ? (
+							<div role="status" aria-busy="true">
+								<Skeleton className="h-20 w-full" />
+							</div>
+						) : loyalty.isError ? (
+							<ErrorState
+								message={loyalty.error.message}
+								onRetry={() => loyalty.refetch()}
+							/>
+						) : (
+							<>
+								<p className="text-3xl font-semibold tabular-nums">
+									{formatPoints(loyalty.data.pointsBalance)}
+								</p>
+								<p className="text-muted-foreground text-sm">
+									{loyalty.data.rule
+										? `Redeemable on purchases. Earn ${formatPoints(
+												loyalty.data.rule.earnRatePointsPerHundred,
+											)} point${
+												loyalty.data.rule.earnRatePointsPerHundred === 1
+													? ""
+													: "s"
+											} per KES 100 spent.`
+										: "Loyalty rates are not configured yet."}
+								</p>
+							</>
+						)}
+						<Link
+							href="/account/loyalty"
+							className={buttonVariants({ variant: "outline", size: "sm" })}
+						>
+							View loyalty
+						</Link>
 					</CardContent>
 				</Card>
 			</div>

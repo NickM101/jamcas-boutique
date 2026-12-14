@@ -5,14 +5,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Dashboard from "./dashboard";
 
-const { useAccountOverview, useDashboardReservations } = vi.hoisted(() => ({
-	useAccountOverview: vi.fn(),
-	useDashboardReservations: vi.fn(),
-}));
+const { useAccountOverview, useDashboardReservations, useDashboardLoyalty } =
+	vi.hoisted(() => ({
+		useAccountOverview: vi.fn(),
+		useDashboardReservations: vi.fn(),
+		useDashboardLoyalty: vi.fn(),
+	}));
 
 vi.mock("./use-dashboard", () => ({
 	useAccountOverview,
 	useDashboardReservations,
+	useDashboardLoyalty,
 }));
 
 vi.mock("next/link", () => ({
@@ -57,9 +60,11 @@ const completedReservation = {
 function mockQueries({
 	account,
 	reservations,
+	loyalty,
 }: {
 	account?: Record<string, unknown>;
 	reservations?: Record<string, unknown>;
+	loyalty?: Record<string, unknown>;
 } = {}) {
 	useAccountOverview.mockReturnValue(
 		account ?? {
@@ -71,12 +76,20 @@ function mockQueries({
 	useDashboardReservations.mockReturnValue(
 		reservations ?? { isPending: false, isError: false, data: [] },
 	);
+	useDashboardLoyalty.mockReturnValue(
+		loyalty ?? {
+			isPending: false,
+			isError: false,
+			data: { pointsBalance: 0, rule: null, transactions: [] },
+		},
+	);
 }
 
 describe("Dashboard", () => {
 	beforeEach(() => {
 		useAccountOverview.mockReset();
 		useDashboardReservations.mockReset();
+		useDashboardLoyalty.mockReset();
 	});
 
 	it("greets the signed-in user", () => {
@@ -150,11 +163,62 @@ describe("Dashboard", () => {
 		mockQueries({
 			account: { isPending: true },
 			reservations: { isPending: true },
+			loyalty: { isPending: true },
 		});
 
 		render(<Dashboard session={session} />);
 
-		expect(screen.getAllByRole("status")).toHaveLength(2);
+		expect(screen.getAllByRole("status")).toHaveLength(3);
+	});
+
+	it("shows the loyalty balance with a link to the loyalty page", () => {
+		mockQueries({
+			loyalty: {
+				isPending: false,
+				isError: false,
+				data: {
+					pointsBalance: 320,
+					rule: {
+						earnRatePointsPerHundred: 1,
+						redeemValueMinorPerPoint: 100,
+						minRedeemPoints: 100,
+						maxRedeemPercent: 50,
+					},
+					transactions: [],
+				},
+			},
+		});
+
+		render(<Dashboard session={session} />);
+
+		expect(screen.getByText("320")).toBeInTheDocument();
+		expect(
+			screen.getByText(/Earn 1 point per KES 100 spent/),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "View loyalty" })).toHaveAttribute(
+			"href",
+			"/account/loyalty",
+		);
+	});
+
+	it("shows a loyalty error with retry", async () => {
+		const user = userEvent.setup();
+		const refetch = vi.fn();
+		mockQueries({
+			loyalty: {
+				isPending: false,
+				isError: true,
+				error: new Error("Loyalty unavailable"),
+				refetch,
+			},
+		});
+
+		render(<Dashboard session={session} />);
+
+		expect(screen.getByText("Loyalty unavailable")).toBeInTheDocument();
+		const retryButtons = screen.getAllByRole("button", { name: "Try again" });
+		await user.click(retryButtons[retryButtons.length - 1] as HTMLElement);
+		expect(refetch).toHaveBeenCalledOnce();
 	});
 
 	it("shows an account error with retry", async () => {

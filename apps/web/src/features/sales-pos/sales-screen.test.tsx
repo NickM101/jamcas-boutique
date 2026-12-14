@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SalesScreen } from "./sales-screen";
-import { makePartialSale, makeProduct, makeSale } from "./test-fixtures";
+import {
+	makeLoyaltyCustomer,
+	makeLoyaltyRule,
+	makePartialSale,
+	makeProduct,
+	makeSale,
+} from "./test-fixtures";
 import type { SaleDetail } from "./types";
 
 const hooks = vi.hoisted(() => ({
@@ -16,6 +22,8 @@ const hooks = vi.hoisted(() => ({
 	useCreatePosSale: vi.fn(),
 	useAddPosPayment: vi.fn(),
 	useCancelSale: vi.fn(),
+	useLoyaltyLookup: vi.fn(),
+	useLoyaltyRules: vi.fn(),
 }));
 
 vi.mock("./use-sales", () => hooks);
@@ -64,6 +72,8 @@ beforeEach(() => {
 	hooks.useCreatePosSale.mockReturnValue(createSale);
 	hooks.useAddPosPayment.mockReturnValue(addPayment);
 	hooks.useCancelSale.mockReturnValue(cancelSale);
+	hooks.useLoyaltyLookup.mockReturnValue(queryStub([]));
+	hooks.useLoyaltyRules.mockReturnValue(queryStub(makeLoyaltyRule()));
 });
 
 async function addDress(user: ReturnType<typeof userEvent.setup>, times = 1) {
@@ -79,6 +89,23 @@ async function addDress(user: ReturnType<typeof userEvent.setup>, times = 1) {
 
 function completeButton() {
 	return screen.getByRole("button", { name: /Complete sale/ });
+}
+
+async function attachCustomer(
+	user: ReturnType<typeof userEvent.setup>,
+	customer = makeLoyaltyCustomer(),
+) {
+	hooks.useLoyaltyLookup.mockReturnValue(queryStub([customer]));
+	await user.type(
+		screen.getByLabelText("Customer phone"),
+		customer.phone ?? "",
+	);
+	await user.click(screen.getByRole("button", { name: "Find customer" }));
+	await user.click(
+		screen.getByRole("button", {
+			name: new RegExp(customer.fullName ?? "Unnamed customer"),
+		}),
+	);
 }
 
 describe("SalesScreen", () => {
@@ -435,5 +462,130 @@ describe("SalesScreen", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			"Insufficient available stock for variant JCB-DRESS-M-BLK",
 		);
+	});
+
+	it("looks up a customer by phone, attaches and removes them", async () => {
+		const user = userEvent.setup();
+		const customer = makeLoyaltyCustomer();
+		render(<SalesScreen />);
+
+		hooks.useLoyaltyLookup.mockReturnValue(queryStub([customer]));
+		await user.type(
+			screen.getByLabelText("Customer phone"),
+			customer.phone ?? "",
+		);
+		await user.click(screen.getByRole("button", { name: "Find customer" }));
+
+		expect(hooks.useLoyaltyLookup).toHaveBeenLastCalledWith(customer.phone);
+
+		await user.click(screen.getByRole("button", { name: /Wanjiku Kamau/ }));
+
+		expect(screen.getByText("Wanjiku Kamau")).toBeInTheDocument();
+		expect(screen.getByText(/500 points/)).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Remove" }));
+
+		expect(screen.getByLabelText("Customer phone")).toBeInTheDocument();
+	});
+
+	it("reports when a phone lookup finds no customer", async () => {
+		const user = userEvent.setup();
+		render(<SalesScreen />);
+
+		await user.type(screen.getByLabelText("Customer phone"), "0700000009");
+		await user.click(screen.getByRole("button", { name: "Find customer" }));
+
+		expect(
+			screen.getByText("No customer found with that phone number."),
+		).toBeInTheDocument();
+	});
+
+	it("redeems points and sends the customer id with the sale", async () => {
+		const user = userEvent.setup();
+		const customer = makeLoyaltyCustomer({ pointsBalance: 500 });
+		createSale.mutate.mockImplementation(
+			(
+				_input: unknown,
+				options?: { onSuccess?: (sale: SaleDetail) => void },
+			) => {
+				options?.onSuccess?.(makeSale());
+			},
+		);
+		render(<SalesScreen />);
+
+		await addDress(user, 2);
+		await attachCustomer(user, customer);
+		await user.type(screen.getByLabelText("Points to redeem"), "200");
+
+		expect(screen.getByText(/worth KES 200/)).toBeInTheDocument();
+
+		await user.type(screen.getByLabelText("Payment amount 1"), "15000");
+		await user.click(completeButton());
+
+		expect(createSale.mutate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				customerProfileId: "cp-1",
+				loyaltyPoints: 200,
+			}),
+			expect.objectContaining({ onSuccess: expect.any(Function) }),
+		);
+	});
+
+	it("caps redemption at the sale limit and enforces the minimum", async () => {
+		const user = userEvent.setup();
+		const customer = makeLoyaltyCustomer({ pointsBalance: 20_000 });
+		render(<SalesScreen />);
+
+		await addDress(user, 2);
+		await attachCustomer(user, customer);
+
+		const points = screen.getByLabelText("Points to redeem");
+		await user.type(points, "9000");
+
+		expect(
+			screen.getByText("At most 8,500 points can be redeemed on this sale."),
+		).toBeInTheDocument();
+		expect(completeButton()).toBeDisabled();
+
+		await user.clear(points);
+		await user.type(points, "50");
+
+		expect(screen.getByText("Redeem at least 100 points.")).toBeInTheDocument();
+		expect(completeButton()).toBeDisabled();
+	});
+
+	it("labels a loyalty payment on the receipt", async () => {
+		const user = userEvent.setup();
+		createSale.mutate.mockImplementation(
+			(
+				_input: unknown,
+				options?: { onSuccess?: (sale: SaleDetail) => void },
+			) => {
+				options?.onSuccess?.(
+					makeSale({
+						payments: [
+							{
+								id: "pay-loyalty",
+								method: "LOYALTY",
+								status: "SUCCEEDED",
+								amountMinor: 20_000,
+								provider: "LOYALTY",
+								providerReference: null,
+								paidAt: "2026-12-14T09:00:00.000Z",
+								createdAt: "2026-12-14T09:00:00.000Z",
+							},
+						],
+					}),
+				);
+			},
+		);
+		render(<SalesScreen />);
+
+		await addDress(user);
+		await user.click(completeButton());
+
+		expect(
+			await screen.findByText(/Loyalty points · succeeded/),
+		).toBeInTheDocument();
 	});
 });

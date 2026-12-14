@@ -14,3 +14,9 @@ export function useDashboardReservations() {
 	const trpc = useTRPC();
 	return useQuery(trpc.reservations.mine.queryOptions({ limit: 5, offset: 0 }));
 }
+
+/** The signed-in customer's loyalty balance for the dashboard summary card. */
+export function useDashboardLoyalty() {
+	const trpc = useTRPC();
+	return useQuery(trpc.loyalty.me.queryOptions());
+}

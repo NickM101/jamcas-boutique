@@ -1,4 +1,34 @@
+import type {
+	LoyaltyCustomer,
+	LoyaltyRuleView,
+} from "@/features/loyalty/types";
+
 import type { CatalogueProduct, SaleDetail } from "./types";
+
+/** Default programme rule used by the POS tests. */
+export function makeLoyaltyRule(
+	overrides: Partial<LoyaltyRuleView> = {},
+): LoyaltyRuleView {
+	return {
+		earnRatePointsPerHundred: 1,
+		redeemValueMinorPerPoint: 100,
+		minRedeemPoints: 100,
+		maxRedeemPercent: 50,
+		...overrides,
+	};
+}
+
+export function makeLoyaltyCustomer(
+	overrides: Partial<LoyaltyCustomer> = {},
+): LoyaltyCustomer {
+	return {
+		customerProfileId: "cp-1",
+		fullName: "Wanjiku Kamau",
+		phone: "+254700000001",
+		pointsBalance: 500,
+		...overrides,
+	};
+}
 
 /** Test-only fixtures shared by the POS component tests. */
 export function makeProduct(

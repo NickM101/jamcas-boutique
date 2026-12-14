@@ -6,6 +6,8 @@ import { useTRPC } from "@/utils/trpc";
 
 import type { SaleStatus } from "./types";
 
+export { useLoyaltyRules } from "@/features/loyalty/use-loyalty";
+
 /** Active branches for the staff branch selector (public query). */
 export function useBranches() {
 	const trpc = useTRPC();
@@ -40,6 +42,20 @@ export function useBranchCatalogue(branchId: string | null, enabled: boolean) {
 			branchId: branchId ?? undefined,
 		}),
 		enabled: Boolean(branchId) && enabled,
+	});
+}
+
+/**
+ * Staff customer lookup by phone for attaching a loyalty profile to a sale.
+ * Only runs once a phone number has been submitted.
+ */
+export function useLoyaltyLookup(phone: string) {
+	const trpc = useTRPC();
+	const trimmed = phone.trim();
+
+	return useQuery({
+		...trpc.loyalty.staffLookup.queryOptions({ phone: trimmed }),
+		enabled: trimmed.length > 0,
 	});
 }
 

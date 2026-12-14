@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { StaffErrorState } from "@/app/staff/_components/staff-error-state";
 import { getErrorMessage, isForbidden } from "@/app/staff/_lib/errors";
 import { BranchSelector } from "@/features/inventory/branch-selector";
+import type { LoyaltyCustomer } from "@/features/loyalty/types";
 import { formatKes, minorToKesInput, parseKesToMinor } from "@/lib/money";
 
 import {
@@ -19,6 +20,13 @@ import {
 	setLineQuantity,
 } from "./cart";
 import { newIdempotencyKey } from "./idempotency";
+import {
+	maxRedeemablePoints,
+	parsePointsInput,
+	redemptionValueMinor,
+	validateRedemption,
+} from "./loyalty";
+import { LoyaltyCustomerSection } from "./loyalty-customer";
 import { PaymentEditor } from "./payment-editor";
 import { ReceiptPanel } from "./receipt-panel";
 import { RecentSales } from "./recent-sales";
@@ -38,6 +46,8 @@ import {
 	useBranches,
 	useCancelSale,
 	useCreatePosSale,
+	useLoyaltyLookup,
+	useLoyaltyRules,
 	usePosProducts,
 	usePosSales,
 	useReservationPrefill,
@@ -75,6 +85,14 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 	const [idempotencyKey, setIdempotencyKey] = useState(() =>
 		newIdempotencyKey(),
 	);
+
+	const [customer, setCustomer] = useState<LoyaltyCustomer | null>(null);
+	const [customerPhone, setCustomerPhone] = useState("");
+	const [lookupPhone, setLookupPhone] = useState("");
+	const [loyaltyPointsInput, setLoyaltyPointsInput] = useState("");
+	const loyaltyLookup = useLoyaltyLookup(lookupPhone);
+	const loyaltyRules = useLoyaltyRules();
+	const loyaltyRule = loyaltyRules.data ?? null;
 
 	const [receipt, setReceipt] = useState<SaleDetail | null>(null);
 	const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
@@ -200,6 +218,35 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 			(payment.amountMinor === null || payment.amountMinor <= 0),
 	);
 	const overpaid = paidMinor > totalMinor;
+	const parsedLoyaltyPoints = parsePointsInput(loyaltyPointsInput);
+	const loyaltyValueMinor =
+		loyaltyRule && parsedLoyaltyPoints !== null
+			? redemptionValueMinor(parsedLoyaltyPoints, loyaltyRule)
+			: 0;
+	const maxPoints =
+		customer && loyaltyRule
+			? maxRedeemablePoints({
+					balance: customer.pointsBalance,
+					totalMinor,
+					rule: loyaltyRule,
+				})
+			: 0;
+	const remainingDueMinor = Math.max(0, totalMinor - paidMinor);
+	const loyaltyError =
+		customer && !loyaltyRules.isPending
+			? loyaltyRules.error
+				? parsedLoyaltyPoints !== null && parsedLoyaltyPoints > 0
+					? "Loyalty rules could not be loaded. Retry before redeeming points."
+					: null
+				: validateRedemption({
+						pointsText: loyaltyPointsInput,
+						points: parsedLoyaltyPoints,
+						balance: customer.pointsBalance,
+						totalMinor,
+						remainingDueMinor,
+						rule: loyaltyRule,
+					})
+			: null;
 	const blockingError = discountError
 		? discountError
 		: invalidPayment
@@ -209,6 +256,7 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 		Boolean(selectedBranchId) &&
 		lines.length > 0 &&
 		!blockingError &&
+		!loyaltyError &&
 		!overpaid &&
 		!createSale.isPending;
 
@@ -220,6 +268,10 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 		setPayments([blankPayment(`payment-${paymentSequence.current++}`)]);
 		setIdempotencyKey(newIdempotencyKey());
 		setReservationToConvert(null);
+		setCustomer(null);
+		setCustomerPhone("");
+		setLookupPhone("");
+		setLoyaltyPointsInput("");
 	}
 
 	function handleBranchChange(nextBranchId: string) {
@@ -243,6 +295,30 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 
 	function handleRemove(variantId: string) {
 		setLines((current) => removeLine(current, variantId));
+	}
+
+	function handleFindCustomer() {
+		const phone = customerPhone.trim();
+		if (!phone) {
+			return;
+		}
+		if (phone === lookupPhone) {
+			void loyaltyLookup.refetch();
+			return;
+		}
+		setLookupPhone(phone);
+	}
+
+	function handleAttachCustomer(selected: LoyaltyCustomer) {
+		setCustomer(selected);
+		setCustomerPhone("");
+		setLookupPhone("");
+		setLoyaltyPointsInput("");
+	}
+
+	function handleRemoveCustomer() {
+		setCustomer(null);
+		setLoyaltyPointsInput("");
 	}
 
 	function updatePayment(key: string, patch: Partial<PaymentDraft>) {
@@ -301,6 +377,11 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 						amountMinor: payment.amountMinor as number,
 					})),
 				reservationId: reservationToConvert ?? undefined,
+				customerProfileId: customer?.customerProfileId,
+				loyaltyPoints:
+					customer && parsedLoyaltyPoints !== null && parsedLoyaltyPoints > 0
+						? parsedLoyaltyPoints
+						: undefined,
 				discountMinor: effectiveDiscount > 0 ? effectiveDiscount : undefined,
 				discountReason:
 					effectiveDiscount > 0 ? discountReason.trim() : undefined,
@@ -480,6 +561,27 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 								onDiscountChange={setDiscount}
 								onDiscountReasonChange={setDiscountReason}
 								onNotesChange={setNotes}
+							/>
+
+							<LoyaltyCustomerSection
+								attached={customer}
+								phone={customerPhone}
+								onPhoneChange={setCustomerPhone}
+								onFind={handleFindCustomer}
+								lookupHasRun={lookupPhone !== ""}
+								lookupPending={loyaltyLookup.isFetching}
+								lookupError={loyaltyLookup.error}
+								lookupResults={loyaltyLookup.data ?? []}
+								onAttach={handleAttachCustomer}
+								onRemove={handleRemoveCustomer}
+								rule={loyaltyRule}
+								rulePending={loyaltyRules.isPending}
+								ruleError={loyaltyRules.error}
+								points={loyaltyPointsInput}
+								onPointsChange={setLoyaltyPointsInput}
+								pointsValueMinor={loyaltyValueMinor}
+								maxRedeemablePoints={maxPoints}
+								pointsError={loyaltyError}
 							/>
 
 							<PaymentEditor
