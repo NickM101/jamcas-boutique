@@ -55,7 +55,7 @@
 		"auth:generate": "cd apps/server && bun run auth:generate",
 		"check": "biome check --write .",
 		"lint": "biome check .",
-		"test": "turbo run test",
+		"test": "turbo run test --concurrency=1",
 		"test:e2e": "playwright test",
 		"hooks:install": "lefthook install"
 	},

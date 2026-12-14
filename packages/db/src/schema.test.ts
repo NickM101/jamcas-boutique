@@ -48,6 +48,26 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+	await db.execute(sql`
+		TRUNCATE TABLE
+			"stock_transfer_items",
+			"stock_transfers",
+			"stock_movements",
+			"inventory",
+			"product_occasions",
+			"product_images",
+			"product_variants",
+			"products",
+			"occasions",
+			"categories",
+			"user_roles",
+			"branches",
+			"user",
+			"session",
+			"account",
+			"verification"
+		RESTART IDENTITY CASCADE
+	`);
 	await db.$client.close();
 });
 

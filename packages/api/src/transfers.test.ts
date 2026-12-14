@@ -22,6 +22,7 @@ import {
 const db = createTestDb();
 
 afterAll(async () => {
+	await resetDatabase(db);
 	await db.$client.close();
 });
 

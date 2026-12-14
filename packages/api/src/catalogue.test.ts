@@ -23,6 +23,7 @@ const db = createTestDb();
 const caller = createCaller(db);
 
 afterAll(async () => {
+	await resetDatabase(db);
 	await db.$client.close();
 });
 
