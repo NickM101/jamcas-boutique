@@ -23,6 +23,10 @@ import { defineConfig, devices } from "@playwright/test";
 // - admin: the administration specs. They mutate shared state (branch
 //   settings, the customer's role assignments and the audit trail), so they
 //   run after every project that signs in as the customer.
+// - pwa: installability and offline fallback. The web server runs with
+//   NEXT_PUBLIC_ENABLE_SW=1 so the service worker registers in development.
+//   The project runs without parallelism because service worker caches are
+//   per context and installation is order-sensitive.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -48,6 +52,7 @@ export default defineConfig({
 				"**/loyalty.spec.ts",
 				"**/measurements-recs.spec.ts",
 				"**/admin.spec.ts",
+				"**/pwa.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -108,6 +113,13 @@ export default defineConfig({
 				storageState: "e2e/.auth/staff.json",
 			},
 		},
+		{
+			name: "pwa",
+			testMatch: "**/pwa.spec.ts",
+			dependencies: ["setup"],
+			fullyParallel: false,
+			use: { ...devices["Desktop Chrome"] },
+		},
 	],
 	webServer: [
 		{
@@ -121,6 +133,7 @@ export default defineConfig({
 			url: "http://localhost:3001",
 			reuseExistingServer: !process.env.CI,
 			timeout: 180_000,
+			env: { NEXT_PUBLIC_ENABLE_SW: "1" },
 		},
 	],
 });
