@@ -522,11 +522,17 @@ export async function getAvailability(
 		);
 
 	const slots: AvailabilitySlot[] = [];
+	const now = Date.now();
 	for (
 		let start = opening.getTime();
 		start + slotMs <= closing.getTime();
 		start += slotMs
 	) {
+		// A slot that has already started cannot be booked; this also empties
+		// past dates without a separate branch.
+		if (start <= now) {
+			continue;
+		}
 		const startAt = new Date(start);
 		const endAt = new Date(start + slotMs);
 		const used = booked.filter(
@@ -705,9 +711,20 @@ export async function createReservation(
 		const status: ReservationStatus = settings.requiresReservationConfirmation
 			? "PENDING"
 			: "CONFIRMED";
-		const expiresAt = new Date(
+		// R-003: a hold lasts until appointment end + grace, but an unconfirmed
+		// (PENDING) reservation expires sooner: creation + pending_expiry_hours.
+		const holdExpiresAt = new Date(
 			slot.endAt.getTime() + settings.holdGraceMinutes * 60_000,
 		);
+		const pendingExpiresAt = new Date(
+			Date.now() + settings.pendingExpiryHours * 3_600_000,
+		);
+		const expiresAt =
+			status === "PENDING"
+				? new Date(
+						Math.min(holdExpiresAt.getTime(), pendingExpiresAt.getTime()),
+					)
+				: holdExpiresAt;
 
 		const [reservation] = await tx
 			.insert(reservations)
@@ -1137,6 +1154,28 @@ export async function overrideStatus(db: Database, input: OverrideStatusInput) {
 				"CONFLICT",
 				`Reservation is already ${input.toStatus}`,
 			);
+		}
+
+		if (ACTIVE_STATUSES.includes(input.toStatus)) {
+			const [held] = await tx
+				.select({ held: sql<number>`count(*)::int` })
+				.from(reservationAllocations)
+				.innerJoin(
+					reservationItems,
+					eq(reservationItems.id, reservationAllocations.reservationItemId),
+				)
+				.where(
+					and(
+						eq(reservationItems.reservationId, reservation.id),
+						isNull(reservationAllocations.releasedAt),
+					),
+				);
+			if ((held?.held ?? 0) === 0) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Cannot move a reservation with no held allocations back to an active status",
+				);
+			}
 		}
 
 		const releases = !ACTIVE_STATUSES.includes(input.toStatus);

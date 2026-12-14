@@ -57,6 +57,19 @@ const SUNDAY = "2027-01-03";
 /** Nairobi is UTC+3 (no DST), so tests can build local wall-clock instants. */
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+03:00`);
 
+/** Calendar date in the branch timezone, for "today" availability tests. */
+function todayInNairobi() {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: "Africa/Nairobi",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(new Date());
+	const value = (type: string) =>
+		parts.find((part) => part.type === type)?.value ?? "";
+	return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
 type BranchFixtureOptions = {
 	name?: string;
 	stock?: number;
@@ -242,6 +255,41 @@ describe("availability", () => {
 		expect(remainingAt("09:45")).toBe(2);
 		expect(remainingAt("10:30")).toBe(1);
 		expect(remainingAt("11:15")).toBe(1);
+	});
+
+	test("excludes slots that have already started today", async () => {
+		const fixture = await branchFixture({
+			settings: {
+				openingTime: "00:00",
+				closingTime: "23:59",
+				closedWeekdays: [],
+			},
+		});
+		const today = todayInNairobi();
+		const opening = at(today, "00:00").getTime();
+		const closing = at(today, "23:59").getTime();
+		const slotMs = 45 * 60_000;
+		const grid: number[] = [];
+		for (let start = opening; start + slotMs <= closing; start += slotMs) {
+			grid.push(start);
+		}
+
+		const before = Date.now();
+		const result = await createCaller(db).reservations.availability({
+			branchId: fixture.branch.id,
+			date: today,
+		});
+		const after = Date.now();
+		const starts = new Set(result.slots.map((slot) => slot.startAt.getTime()));
+
+		for (const start of grid) {
+			if (start <= before) {
+				expect(starts.has(start)).toBe(false);
+			}
+			if (start > after) {
+				expect(starts.has(start)).toBe(true);
+			}
+		}
 	});
 });
 
@@ -598,6 +646,33 @@ describe("expiry", () => {
 			actorUserId: null,
 		});
 	});
+
+	test("caps a PENDING hold at pending_expiry_hours and expires it", async () => {
+		const fixture = await branchFixture({
+			settings: {
+				requiresReservationConfirmation: true,
+				pendingExpiryHours: 24,
+			},
+		});
+		const customer = await createCustomer(db);
+		const before = Date.now();
+		const created = await book(fixture, customer);
+		const after = Date.now();
+
+		expect(created.status).toBe("PENDING");
+		const dayMs = 24 * 3_600_000;
+		const expires = created.expiresAt?.getTime() ?? 0;
+		expect(expires).toBeGreaterThanOrEqual(before + dayMs);
+		expect(expires).toBeLessThanOrEqual(after + dayMs);
+
+		// The appointment is in 2027, so the 24h cap is what expires it.
+		const result = await expireReservations(db, {
+			now: new Date(expires + 1000),
+		});
+		expect(result).toEqual({ expired: 1, skipped: 0 });
+		expect((await reservationRow(created.id)).status).toBe("EXPIRED");
+		expect(await reserved(fixture)).toBe(0);
+	});
 });
 
 describe("reads", () => {
@@ -726,6 +801,34 @@ describe("authorization", () => {
 			actorUserId: manager.userId,
 			reason: "Customer phoned to cancel",
 		});
+	});
+
+	test("override cannot re-activate a reservation whose allocations were released", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const created = await book(fixture, customer);
+		const manager = await createStaff(db, {
+			role: "MANAGER",
+			branchId: fixture.branch.id,
+		});
+		const caller = createCaller(db, manager.session);
+
+		await caller.reservations.override({
+			reservationId: created.id,
+			status: "CANCELLED",
+			reason: "Customer phoned to cancel",
+		});
+
+		await expect(
+			caller.reservations.override({
+				reservationId: created.id,
+				status: "CONFIRMED",
+				reason: "Reinstating by mistake",
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+
+		expect((await reservationRow(created.id)).status).toBe("CANCELLED");
+		expect(await reserved(fixture)).toBe(0);
 	});
 
 	test("override requires a reason", async () => {
