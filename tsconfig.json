@@ -1,0 +1,3 @@
+{
+	"extends": "@jamcas-boutique/config/tsconfig.base.json"
+}

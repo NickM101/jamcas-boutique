@@ -1,0 +1,19 @@
+{
+	"name": "@jamcas-boutique/media",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"cloudinary": "^2.11.0"
+	},
+	"devDependencies": {
+		"@jamcas-boutique/config": "workspace:*",
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	}
+}

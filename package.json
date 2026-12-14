@@ -1,0 +1,79 @@
+{
+	"name": "jamcas-boutique",
+	"private": true,
+	"workspaces": {
+		"packages": [
+			"apps/*",
+			"packages/*"
+		],
+		"catalog": {
+			"zod": "^4.6.7",
+			"typescript": "^6.0.3",
+			"@types/bun": "^1.4.4",
+			"varlock": "1.25.0",
+			"@types/node": "^26.6.6",
+			"@trpc/server": "^11.36.8",
+			"better-auth": "1.7.30",
+			"lucide-react": "^1.89.0",
+			"next-themes": "^0.4.6",
+			"react": "^19.3.1",
+			"react-dom": "^19.3.1",
+			"sonner": "^2.0.8",
+			"@trpc/client": "^11.36.8",
+			"@tailwindcss/postcss": "^4.3.5",
+			"@types/react": "^19.3.0",
+			"@types/react-dom": "^19.3.0",
+			"tailwindcss": "^4.3.5",
+			"drizzle-orm": "1.0.0-rc.6"
+		}
+	},
+	"type": "module",
+	"scripts": {
+		"dev": "turbo run dev",
+		"build": "turbo run build",
+		"check-types": "turbo run check-types",
+		"dev:web": "turbo run dev -F web --",
+		"dev:server": "turbo run dev -F server --",
+		"db:push": "turbo run db:push -F @jamcas-boutique/db --",
+		"db:local:start": "bash scripts/local-db.sh start",
+		"db:local:stop": "bash scripts/local-db.sh stop",
+		"db:local:status": "bash scripts/local-db.sh status",
+		"db:studio": "turbo run db:studio -F @jamcas-boutique/db --",
+		"db:generate": "turbo run db:generate -F @jamcas-boutique/db --",
+		"db:migrate": "turbo run db:migrate -F @jamcas-boutique/db --",
+		"db:check": "bash scripts/db-check.sh",
+		"deploy:setup": "bunx vercel link",
+		"dev:vercel": "bunx vercel dev -L",
+		"env:preview": "tsx scripts/sync-vercel-env.ts preview",
+		"env:production": "tsx scripts/sync-vercel-env.ts production",
+		"deploy": "bunx vercel deploy",
+		"deploy:prod": "bunx vercel deploy --prod",
+		"deploy:check": "bunx vercel deploy --dry",
+		"deploy:api": "fly deploy",
+		"env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+		"postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+		"auth:generate": "cd apps/server && bun run auth:generate",
+		"check": "biome check --write .",
+		"lint": "biome check .",
+		"test": "bun test",
+		"hooks:install": "lefthook install"
+	},
+	"dependencies": {
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@jamcas-boutique/config": "workspace:*",
+		"@types/bun": "catalog:",
+		"@types/node": "catalog:",
+		"lefthook": "^2.3.3",
+		"tsx": "^4.23.15",
+		"turbo": "^2.11.14",
+		"typescript": "catalog:",
+		"varlock": "catalog:"
+	},
+	"overrides": {
+		"@next/env": "npm:@varlock/nextjs-integration@2.0.1"
+	},
+	"packageManager": "bun@1.4.2"
+}

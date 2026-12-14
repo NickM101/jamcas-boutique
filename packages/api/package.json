@@ -1,0 +1,22 @@
+{
+	"name": "@jamcas-boutique/api",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@jamcas-boutique/auth": "workspace:*",
+		"@jamcas-boutique/db": "workspace:*",
+		"@trpc/client": "catalog:",
+		"@trpc/server": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@jamcas-boutique/config": "workspace:*",
+		"typescript": "catalog:"
+	}
+}

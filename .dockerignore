@@ -1,0 +1,20 @@
+# Build artifacts and dependencies are produced inside the image.
+.git
+.gitignore
+node_modules
+**/node_modules
+.next
+**/.next
+.turbo
+**/dist
+*.log
+
+# Never bake local environment files into the image.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.schema
+
+.vercel
+.DS_Store
