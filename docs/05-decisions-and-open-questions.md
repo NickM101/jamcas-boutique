@@ -71,6 +71,16 @@ the owner has not confirmed them yet.
 | S-008 | Converting a reservation to a sale consumes its held allocations (`CONSUMED`) instead of releasing them, deducting on-hand stock only (R-004).                                                                                                                                                     | Proposed default |
 | S-009 | Paystack is integrated behind a payment-provider interface. Webhooks verify the `x-paystack-signature` HMAC and are deduplicated by provider event id in `payment_events`; a mock provider is used locally and in tests when no secret key is configured.                                          | Proposed default |
 
+Loyalty slice decisions. Proposed defaults for open questions 15-17.
+
+| ID    | Decision                                                                                                                                                                                                                                                                    | Status           |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| L-001 | Points are earned only when a sale is fully settled (PAID/COMPLETED), on the net amount settled by non-loyalty tender (total minus loyalty redemption), after discounts. Pending or partly paid sales earn nothing.                                                         | Proposed default |
+| L-002 | Default rule: 1 point per KES 100 settled (rounded down), 1 point = KES 1 redemption value, minimum redemption 100 points, at most 50% of a sale total, no point expiry in MVP. Rates live in `loyalty_rules` with effective dates so they can change without code changes. | Proposed default |
+| L-003 | `loyalty_accounts.points_balance` is a projection updated in the same transaction as the append-only `loyalty_transactions` ledger. Awards are idempotent per sale (unique key), and reversals are compensating ledger rows, never edits or deletes.                        | Proposed default |
+| L-004 | Redemption is tender: a `LOYALTY` payment row settles part of the sale and never earns points. Redemption is available at POS in this slice (staff attaches the customer profile); online redemption is deferred until the checkout hold can reserve points safely.         | Proposed default |
+| L-005 | Engagement tracking, consent and retention (Q17) are deferred to the recommendations slice. The loyalty slice stores only the ledger entries needed to operate the programme.                                                                                               | Proposed default |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
