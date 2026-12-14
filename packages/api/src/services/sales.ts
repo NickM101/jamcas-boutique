@@ -27,6 +27,11 @@ import {
 	sales,
 } from "@jamcas-boutique/db/schema/sales";
 import {
+	garmentUnits,
+	reservationAllocationUnits,
+	saleItemUnits,
+} from "@jamcas-boutique/db/schema/units";
+import {
 	and,
 	asc,
 	desc,
@@ -53,6 +58,11 @@ import {
 	notify,
 } from "./notifications";
 import type { PaymentProvider } from "./payments";
+import {
+	lockAvailableUnits,
+	lockUnitsByIds,
+	trackingModesByVariant,
+} from "./unit-allocation";
 
 /**
  * Sales, POS, online checkout and payments (FR-09..FR-11, FR-15; S-001..S-009).
@@ -150,6 +160,15 @@ export type ListSalesInput = {
 	offset: number;
 };
 
+export type SaleItemUnitDetail = {
+	id: string;
+	serial: string;
+	status: (typeof garmentUnits.$inferSelect)["status"];
+	releasedAt: Date | null;
+};
+
+export type SaleItemDetail = SaleItemRow & { units?: SaleItemUnitDetail[] };
+
 export type SaleDetail = SaleRow & {
 	branch: { id: string; name: string };
 	customerProfile: {
@@ -158,7 +177,7 @@ export type SaleDetail = SaleRow & {
 		fullName: string | null;
 		phone: string | null;
 	} | null;
-	items: SaleItemRow[];
+	items: SaleItemDetail[];
 	payments: PaymentRow[];
 	history: Array<typeof saleStatusHistory.$inferSelect>;
 };
@@ -361,6 +380,43 @@ async function loadSaleItems(
 		.orderBy(asc(saleItems.skuSnapshot));
 }
 
+/** Unit ids of a sale item's still-active links, in unit-id order. */
+async function activeSaleUnitIds(tx: Transaction, saleItemId: string) {
+	const links = await tx
+		.select({ unitId: saleItemUnits.garmentUnitId })
+		.from(saleItemUnits)
+		.where(
+			and(
+				eq(saleItemUnits.saleItemId, saleItemId),
+				isNull(saleItemUnits.releasedAt),
+			),
+		)
+		.orderBy(asc(saleItemUnits.garmentUnitId));
+	return links.map((link) => link.unitId);
+}
+
+/** End every active unit link of a sale item (release, cancel, return). */
+async function releaseSaleUnitLinks(tx: Transaction, saleItemId: string) {
+	await tx
+		.update(saleItemUnits)
+		.set({ releasedAt: new Date() })
+		.where(
+			and(
+				eq(saleItemUnits.saleItemId, saleItemId),
+				isNull(saleItemUnits.releasedAt),
+			),
+		);
+}
+
+/** Map lookup that fails loudly instead of returning undefined. */
+function required<K, V>(map: Map<K, V>, key: K, message: string): V {
+	const value = map.get(key);
+	if (value === undefined) {
+		throw new ServiceError("CONFLICT", message);
+	}
+	return value;
+}
+
 /** Format KES minor units by integer arithmetic only (P-001). */
 function formatMinor(amountMinor: number): string {
 	const units = Math.trunc(amountMinor / 100);
@@ -458,6 +514,10 @@ async function consumeHold(
 		sale.branchId,
 		items.map((item) => item.variantId),
 	);
+	const modes = await trackingModesByVariant(
+		tx,
+		items.map((item) => item.variantId),
+	);
 
 	for (const item of items) {
 		const row = rows.get(item.variantId);
@@ -475,6 +535,36 @@ async function consumeHold(
 				"CONFLICT",
 				`Insufficient stock for variant ${item.variantId}`,
 			);
+		}
+
+		const unitIds = await activeSaleUnitIds(tx, item.id);
+		if (modes.get(item.variantId) === "SERIALIZED" || unitIds.length > 0) {
+			if (unitIds.length !== item.quantity) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Held unit count does not match the sale item quantity",
+				);
+			}
+			const units = await lockUnitsByIds(tx, unitIds);
+			for (const unit of units) {
+				if (unit.status !== "RESERVED") {
+					throw new ServiceError(
+						"CONFLICT",
+						`Held unit ${unit.serial} is in status ${unit.status}`,
+					);
+				}
+			}
+			// The sale keeps the link active forever: it is the unit's final
+			// holder until a return releases it.
+			await tx
+				.update(garmentUnits)
+				.set({ status: "SOLD", soldAt: new Date() })
+				.where(
+					inArray(
+						garmentUnits.id,
+						units.map((unit) => unit.id),
+					),
+				);
 		}
 
 		await tx
@@ -510,6 +600,10 @@ async function releaseHold(tx: Transaction, sale: SaleRow) {
 		sale.branchId,
 		items.map((item) => item.variantId),
 	);
+	const modes = await trackingModesByVariant(
+		tx,
+		items.map((item) => item.variantId),
+	);
 
 	for (const item of items) {
 		const row = rows.get(item.variantId);
@@ -522,6 +616,36 @@ async function releaseHold(tx: Transaction, sale: SaleRow) {
 				`Reserved stock for variant ${item.variantId} is lower than the held quantity`,
 			);
 		}
+
+		const unitIds = await activeSaleUnitIds(tx, item.id);
+		if (modes.get(item.variantId) === "SERIALIZED" || unitIds.length > 0) {
+			if (unitIds.length !== item.quantity) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Held unit count does not match the sale item quantity",
+				);
+			}
+			const units = await lockUnitsByIds(tx, unitIds);
+			for (const unit of units) {
+				if (unit.status !== "RESERVED") {
+					throw new ServiceError(
+						"CONFLICT",
+						`Held unit ${unit.serial} is in status ${unit.status}`,
+					);
+				}
+			}
+			await tx
+				.update(garmentUnits)
+				.set({ status: "IN_STOCK" })
+				.where(
+					inArray(
+						garmentUnits.id,
+						units.map((unit) => unit.id),
+					),
+				);
+			await releaseSaleUnitLinks(tx, item.id);
+		}
+
 		await tx
 			.update(inventory)
 			.set({ quantityReserved: row.quantityReserved - item.quantity })
@@ -566,12 +690,46 @@ async function restorePosStock(
 		sale.branchId,
 		items.map((item) => item.variantId),
 	);
+	const modes = await trackingModesByVariant(
+		tx,
+		items.map((item) => item.variantId),
+	);
 
 	for (const item of items) {
 		const row = rows.get(item.variantId);
 		if (!row) {
 			throw new ServiceError("CONFLICT", "Inventory row is missing");
 		}
+
+		const unitIds = await activeSaleUnitIds(tx, item.id);
+		if (modes.get(item.variantId) === "SERIALIZED" || unitIds.length > 0) {
+			if (unitIds.length !== item.quantity) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Sold unit count does not match the sale item quantity",
+				);
+			}
+			const units = await lockUnitsByIds(tx, unitIds);
+			for (const unit of units) {
+				if (unit.status !== "SOLD") {
+					throw new ServiceError(
+						"CONFLICT",
+						`Sold unit ${unit.serial} is in status ${unit.status}`,
+					);
+				}
+			}
+			await tx
+				.update(garmentUnits)
+				.set({ status: "IN_STOCK", soldAt: null })
+				.where(
+					inArray(
+						garmentUnits.id,
+						units.map((unit) => unit.id),
+					),
+				);
+			await releaseSaleUnitLinks(tx, item.id);
+		}
+
 		await tx
 			.update(inventory)
 			.set({ quantityOnHand: row.quantityOnHand + item.quantity })
@@ -711,6 +869,75 @@ async function convertReservation(
 			.where(eq(inventory.id, row.id));
 	}
 
+	// Move the physical units from the reservation to the sale: the unit
+	// becomes SOLD and its reservation link is released. The sale link is
+	// inserted by the caller once sale_items exist.
+	const allocationIds = allocations.map(
+		(allocation) => allocation.allocationId,
+	);
+	const unitLinks = await tx
+		.select({
+			allocationId: reservationAllocationUnits.allocationId,
+			unitId: reservationAllocationUnits.garmentUnitId,
+		})
+		.from(reservationAllocationUnits)
+		.where(
+			and(
+				inArray(reservationAllocationUnits.allocationId, allocationIds),
+				isNull(reservationAllocationUnits.releasedAt),
+			),
+		)
+		.orderBy(asc(reservationAllocationUnits.garmentUnitId));
+	const consumedUnitsByVariant = new Map<string, string[]>();
+	if (unitLinks.length > 0) {
+		const variantByAllocation = new Map(
+			allocations.map((allocation) => [
+				allocation.allocationId,
+				allocation.variantId,
+			]),
+		);
+		const units = await lockUnitsByIds(
+			tx,
+			unitLinks.map((link) => link.unitId),
+		);
+		for (const unit of units) {
+			if (unit.status !== "RESERVED") {
+				throw new ServiceError(
+					"CONFLICT",
+					`Reservation unit ${unit.serial} is in status ${unit.status}`,
+				);
+			}
+		}
+		await tx
+			.update(garmentUnits)
+			.set({ status: "SOLD", soldAt: new Date() })
+			.where(
+				inArray(
+					garmentUnits.id,
+					units.map((unit) => unit.id),
+				),
+			);
+		await tx
+			.update(reservationAllocationUnits)
+			.set({ releasedAt: new Date() })
+			.where(
+				and(
+					inArray(reservationAllocationUnits.allocationId, allocationIds),
+					isNull(reservationAllocationUnits.releasedAt),
+				),
+			);
+		for (const link of unitLinks) {
+			const variantId = required(
+				variantByAllocation,
+				link.allocationId,
+				"Reservation allocation is missing its variant",
+			);
+			const list = consumedUnitsByVariant.get(variantId) ?? [];
+			list.push(link.unitId);
+			consumedUnitsByVariant.set(variantId, list);
+		}
+	}
+
 	await tx
 		.update(reservationAllocations)
 		.set({ releasedAt: new Date() })
@@ -749,12 +976,48 @@ async function convertReservation(
 		reason: "Reservation converted to a sale",
 	});
 
-	return { priorityPayment };
+	return { priorityPayment, consumedUnitsByVariant };
 }
 
 /* ------------------------------------------------------------------ */
 /* Reads                                                               */
 /* ------------------------------------------------------------------ */
+
+/** Sale lines with their physical units (active and released links). */
+async function loadSaleItemDetails(
+	executor: QueryExecutor,
+	saleId: string,
+): Promise<SaleItemDetail[]> {
+	const items = await loadSaleItems(executor, saleId);
+	if (items.length === 0) {
+		return [];
+	}
+	const unitRows = await executor
+		.select({
+			saleItemId: saleItemUnits.saleItemId,
+			unit: garmentUnits,
+			releasedAt: saleItemUnits.releasedAt,
+		})
+		.from(saleItemUnits)
+		.innerJoin(garmentUnits, eq(garmentUnits.id, saleItemUnits.garmentUnitId))
+		.where(
+			inArray(
+				saleItemUnits.saleItemId,
+				items.map((item) => item.id),
+			),
+		)
+		.orderBy(asc(garmentUnits.serial));
+	const unitsByItem = Map.groupBy(unitRows, (row) => row.saleItemId);
+	return items.map((item) => ({
+		...item,
+		units: (unitsByItem.get(item.id) ?? []).map((entry) => ({
+			id: entry.unit.id,
+			serial: entry.unit.serial,
+			status: entry.unit.status,
+			releasedAt: entry.releasedAt,
+		})),
+	}));
+}
 
 async function loadSaleDetail(
 	executor: QueryExecutor,
@@ -784,7 +1047,7 @@ async function loadSaleDetail(
 	}
 
 	const [items, paymentRows, history] = await Promise.all([
-		loadSaleItems(executor, saleId),
+		loadSaleItemDetails(executor, saleId),
 		executor
 			.select()
 			.from(payments)
@@ -917,6 +1180,7 @@ export async function createPosSale(
 		const lines = await loadLines(tx, sorted);
 
 		let priorityPayment: typeof reservationPayments.$inferSelect | null = null;
+		let consumedUnitsByVariant = new Map<string, string[]>();
 		if (input.reservationId) {
 			const conversion = await convertReservation(tx, {
 				reservationId: input.reservationId,
@@ -924,11 +1188,16 @@ export async function createPosSale(
 				actorUserId: input.actorUserId,
 			});
 			priorityPayment = conversion.priorityPayment;
+			consumedUnitsByVariant = conversion.consumedUnitsByVariant;
 		}
 
 		const inventoryRows = await lockInventoryRows(
 			tx,
 			input.branchId,
+			sorted.map((item) => item.variantId),
+		);
+		const trackingModes = await trackingModesByVariant(
+			tx,
 			sorted.map((item) => item.variantId),
 		);
 
@@ -1043,20 +1312,84 @@ export async function createPosSale(
 		// retry with the same idempotency key returns the stored sale.
 		recordCompletedEvent = true;
 
-		await tx.insert(saleItems).values(
-			lines.map((line) => ({
-				saleId: sale.id,
-				variantId: line.variantId,
-				quantity: line.quantity,
-				unitPriceMinor: line.unitPriceMinor,
-				discountMinor: 0,
-				lineTotalMinor: line.unitPriceMinor * line.quantity,
-				skuSnapshot: line.sku,
-				productNameSnapshot: line.productName,
-				sizeSnapshot: line.size,
-				colourSnapshot: line.colour,
-			})),
+		const saleItemRows = await tx
+			.insert(saleItems)
+			.values(
+				lines.map((line) => ({
+					saleId: sale.id,
+					variantId: line.variantId,
+					quantity: line.quantity,
+					unitPriceMinor: line.unitPriceMinor,
+					discountMinor: 0,
+					lineTotalMinor: line.unitPriceMinor * line.quantity,
+					skuSnapshot: line.sku,
+					productNameSnapshot: line.productName,
+					sizeSnapshot: line.size,
+					colourSnapshot: line.colour,
+				})),
+			)
+			.returning();
+		const saleItemByVariant = new Map(
+			saleItemRows.map((row) => [row.variantId, row]),
 		);
+
+		for (const variantId of consumedUnitsByVariant.keys()) {
+			if (!saleItemByVariant.has(variantId)) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"A reservation unit does not belong to any sale item",
+				);
+			}
+		}
+
+		// Serialized lines are backed by physical units: converted reservation
+		// units are already SOLD, the rest are locked IN_STOCK and sold here.
+		for (const line of lines) {
+			if (trackingModes.get(line.variantId) !== "SERIALIZED") {
+				continue;
+			}
+			const saleItem = saleItemByVariant.get(line.variantId);
+			if (!saleItem) {
+				throw new ServiceError("CONFLICT", "Sale item could not be stored");
+			}
+			const converted = consumedUnitsByVariant.get(line.variantId) ?? [];
+			if (converted.length > line.quantity) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"The reservation holds more units than this sale line",
+				);
+			}
+			const remaining = line.quantity - converted.length;
+			const allocated =
+				remaining > 0
+					? await lockAvailableUnits(tx, {
+							variantId: line.variantId,
+							branchId: input.branchId,
+							quantity: remaining,
+							label: "in-stock units to sell",
+						})
+					: [];
+			if (allocated.length > 0) {
+				await tx
+					.update(garmentUnits)
+					.set({ status: "SOLD", soldAt: now })
+					.where(
+						inArray(
+							garmentUnits.id,
+							allocated.map((unit) => unit.id),
+						),
+					);
+			}
+			const unitIds = [...converted, ...allocated.map((unit) => unit.id)];
+			if (unitIds.length > 0) {
+				await tx.insert(saleItemUnits).values(
+					unitIds.map((unitId) => ({
+						saleItemId: saleItem.id,
+						garmentUnitId: unitId,
+					})),
+				);
+			}
+		}
 
 		for (const line of lines) {
 			const row = inventoryRows.get(line.variantId);
@@ -1313,7 +1646,15 @@ export async function createOnlineCheckout(
 			input.branchId,
 			sorted.map((item) => item.variantId),
 		);
+		const trackingModes = await trackingModesByVariant(
+			tx,
+			sorted.map((item) => item.variantId),
+		);
 
+		const heldUnitsByVariant = new Map<
+			string,
+			Array<typeof garmentUnits.$inferSelect>
+		>();
 		for (const line of lines) {
 			const row = inventoryRows.get(line.variantId);
 			if (!row) {
@@ -1323,6 +1664,17 @@ export async function createOnlineCheckout(
 				throw new ServiceError(
 					"CONFLICT",
 					`Insufficient available stock for variant ${line.sku}`,
+				);
+			}
+			if (trackingModes.get(line.variantId) === "SERIALIZED") {
+				heldUnitsByVariant.set(
+					line.variantId,
+					await lockAvailableUnits(tx, {
+						variantId: line.variantId,
+						branchId: input.branchId,
+						quantity: line.quantity,
+						label: "in-stock units to hold",
+					}),
 				);
 			}
 		}
@@ -1406,20 +1758,50 @@ export async function createOnlineCheckout(
 			throw new ServiceError("CONFLICT", "Sale could not be created");
 		}
 
-		await tx.insert(saleItems).values(
-			lines.map((line) => ({
-				saleId: sale.id,
-				variantId: line.variantId,
-				quantity: line.quantity,
-				unitPriceMinor: line.unitPriceMinor,
-				discountMinor: 0,
-				lineTotalMinor: line.unitPriceMinor * line.quantity,
-				skuSnapshot: line.sku,
-				productNameSnapshot: line.productName,
-				sizeSnapshot: line.size,
-				colourSnapshot: line.colour,
-			})),
+		const saleItemRows = await tx
+			.insert(saleItems)
+			.values(
+				lines.map((line) => ({
+					saleId: sale.id,
+					variantId: line.variantId,
+					quantity: line.quantity,
+					unitPriceMinor: line.unitPriceMinor,
+					discountMinor: 0,
+					lineTotalMinor: line.unitPriceMinor * line.quantity,
+					skuSnapshot: line.sku,
+					productNameSnapshot: line.productName,
+					sizeSnapshot: line.size,
+					colourSnapshot: line.colour,
+				})),
+			)
+			.returning();
+		const saleItemByVariant = new Map(
+			saleItemRows.map((row) => [row.variantId, row]),
 		);
+
+		// Holds keep the unit links active until payment succeeds or the hold
+		// is released; the unit status distinguishes the two phases.
+		for (const [variantId, units] of heldUnitsByVariant) {
+			const saleItem = saleItemByVariant.get(variantId);
+			if (!saleItem) {
+				throw new ServiceError("CONFLICT", "Sale item could not be stored");
+			}
+			await tx
+				.update(garmentUnits)
+				.set({ status: "RESERVED" })
+				.where(
+					inArray(
+						garmentUnits.id,
+						units.map((unit) => unit.id),
+					),
+				);
+			await tx.insert(saleItemUnits).values(
+				units.map((unit) => ({
+					saleItemId: saleItem.id,
+					garmentUnitId: unit.id,
+				})),
+			);
+		}
 
 		for (const line of lines) {
 			const row = inventoryRows.get(line.variantId);

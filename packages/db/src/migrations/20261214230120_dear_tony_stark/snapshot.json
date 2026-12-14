@@ -1,0 +1,347 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "d0dc26fa-d9a5-4ab3-a50b-f1f053d1c614",
+	"prevIds": ["85453bb1-d816-4d2f-a12a-a9ded5f1e514"],
+	"footprints": [
+		{
+			"statementType": "drop_unique",
+			"statementTarget": ["table", "public", "reservation_allocation_units"],
+			"writes": [
+				"s|uq|public.reservation_allocation_units.reservation_allocation_units_garment_unit_key",
+				"n|uq|public.reservation_allocation_units.reservation_allocation_units_garment_unit_key",
+				"e|uq|public.reservation_allocation_units.reservation_allocation_units_garment_unit_key",
+				"n|con|public.reservation_allocation_units.reservation_allocation_units_garment_unit_key",
+				"n|rel|public.reservation_allocation_units_garment_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocation_units",
+				"n|sch|public",
+				"e|col|public.reservation_allocation_units.garment_unit_id"
+			],
+			"sharedWrites": [
+				"e|uniqueness|public.reservation_allocation_units.garment_unit_id"
+			]
+		},
+		{
+			"statementType": "drop_unique",
+			"statementTarget": ["table", "public", "return_item_units"],
+			"writes": [
+				"s|uq|public.return_item_units.return_item_units_garment_unit_key",
+				"n|uq|public.return_item_units.return_item_units_garment_unit_key",
+				"e|uq|public.return_item_units.return_item_units_garment_unit_key",
+				"n|con|public.return_item_units.return_item_units_garment_unit_key",
+				"n|rel|public.return_item_units_garment_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.return_item_units",
+				"n|sch|public",
+				"e|col|public.return_item_units.garment_unit_id"
+			],
+			"sharedWrites": ["e|uniqueness|public.return_item_units.garment_unit_id"]
+		},
+		{
+			"statementType": "drop_unique",
+			"statementTarget": ["table", "public", "sale_item_units"],
+			"writes": [
+				"s|uq|public.sale_item_units.sale_item_units_garment_unit_key",
+				"n|uq|public.sale_item_units.sale_item_units_garment_unit_key",
+				"e|uq|public.sale_item_units.sale_item_units_garment_unit_key",
+				"n|con|public.sale_item_units.sale_item_units_garment_unit_key",
+				"n|rel|public.sale_item_units_garment_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.sale_item_units",
+				"n|sch|public",
+				"e|col|public.sale_item_units.garment_unit_id"
+			],
+			"sharedWrites": ["e|uniqueness|public.sale_item_units.garment_unit_id"]
+		},
+		{
+			"statementType": "drop_unique",
+			"statementTarget": ["table", "public", "stock_transfer_item_units"],
+			"writes": [
+				"s|uq|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_key",
+				"n|uq|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_key",
+				"e|uq|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_key",
+				"n|con|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_key",
+				"n|rel|public.stock_transfer_item_units_garment_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_item_units",
+				"n|sch|public",
+				"e|col|public.stock_transfer_item_units.garment_unit_id"
+			],
+			"sharedWrites": [
+				"e|uniqueness|public.stock_transfer_item_units.garment_unit_id"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"reservation_allocation_units",
+				"released_at"
+			],
+			"writes": [
+				"s|col|public.reservation_allocation_units.released_at",
+				"n|col|public.reservation_allocation_units.released_at",
+				"e|col|public.reservation_allocation_units.released_at"
+			],
+			"reads": ["n|tbl|public.reservation_allocation_units", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"return_item_units",
+				"released_at"
+			],
+			"writes": [
+				"s|col|public.return_item_units.released_at",
+				"n|col|public.return_item_units.released_at",
+				"e|col|public.return_item_units.released_at"
+			],
+			"reads": ["n|tbl|public.return_item_units", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": ["column", "public", "sale_item_units", "released_at"],
+			"writes": [
+				"s|col|public.sale_item_units.released_at",
+				"n|col|public.sale_item_units.released_at",
+				"e|col|public.sale_item_units.released_at"
+			],
+			"reads": ["n|tbl|public.sale_item_units", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"stock_transfer_item_units",
+				"released_at"
+			],
+			"writes": [
+				"s|col|public.stock_transfer_item_units.released_at",
+				"n|col|public.stock_transfer_item_units.released_at",
+				"e|col|public.stock_transfer_item_units.released_at"
+			],
+			"reads": ["n|tbl|public.stock_transfer_item_units", "n|sch|public"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservation_allocation_units",
+				"reservation_allocation_units_active_unit_key"
+			],
+			"writes": [
+				"s|idx|public.reservation_allocation_units_active_unit_key",
+				"n|idx|public.reservation_allocation_units_active_unit_key",
+				"e|idx|public.reservation_allocation_units_active_unit_key",
+				"n|rel|public.reservation_allocation_units_active_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocation_units",
+				"n|sch|public",
+				"n|col|public.reservation_allocation_units.garment_unit_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"sale_item_units",
+				"sale_item_units_active_unit_key"
+			],
+			"writes": [
+				"s|idx|public.sale_item_units_active_unit_key",
+				"n|idx|public.sale_item_units_active_unit_key",
+				"e|idx|public.sale_item_units_active_unit_key",
+				"n|rel|public.sale_item_units_active_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.sale_item_units",
+				"n|sch|public",
+				"n|col|public.sale_item_units.garment_unit_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_transfer_item_units",
+				"stock_transfer_item_units_active_unit_key"
+			],
+			"writes": [
+				"s|idx|public.stock_transfer_item_units_active_unit_key",
+				"n|idx|public.stock_transfer_item_units_active_unit_key",
+				"e|idx|public.stock_transfer_item_units_active_unit_key",
+				"n|rel|public.stock_transfer_item_units_active_unit_key"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_item_units",
+				"n|sch|public",
+				"n|col|public.stock_transfer_item_units.garment_unit_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "released_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "released_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "released_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "released_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "reservation_allocation_units_active_unit_key",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "garment_unit_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": true,
+				"where": "\"released_at\" is null",
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_units_active_unit_key",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "garment_unit_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": true,
+				"where": "\"released_at\" is null",
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "stock_transfer_item_units_active_unit_key",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "garment_unit_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": true,
+				"where": "\"released_at\" is null",
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "drop",
+			"key": "uniques\u0000[\"public\",\"reservation_allocation_units\",\"reservation_allocation_units_garment_unit_key\"]"
+		},
+		{
+			"op": "drop",
+			"key": "uniques\u0000[\"public\",\"return_item_units\",\"return_item_units_garment_unit_key\"]"
+		},
+		{
+			"op": "drop",
+			"key": "uniques\u0000[\"public\",\"sale_item_units\",\"sale_item_units_garment_unit_key\"]"
+		},
+		{
+			"op": "drop",
+			"key": "uniques\u0000[\"public\",\"stock_transfer_item_units\",\"stock_transfer_item_units_garment_unit_key\"]"
+		}
+	]
+}

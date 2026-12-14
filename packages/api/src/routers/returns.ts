@@ -47,6 +47,20 @@ const createInput = z.object({
 
 const returnIdInput = z.object({ returnId: z.uuid() });
 
+const receiveInput = z.object({
+	returnId: z.uuid(),
+	/** Optional explicit serialized units per return item. */
+	items: z
+		.array(
+			z.object({
+				returnItemId: z.uuid(),
+				unitIds: z.array(z.uuid()).min(1).max(1_000),
+			}),
+		)
+		.max(50)
+		.optional(),
+});
+
 const rejectInput = z.object({
 	returnId: z.uuid(),
 	reason: z.string().trim().min(1).max(500),
@@ -187,13 +201,14 @@ export const returnsRouter = router({
 
 	/** Counter staff receive the garments and restock sellable items. */
 	receive: authedProcedure
-		.input(returnIdInput)
+		.input(receiveInput)
 		.mutation(async ({ ctx, input }) => {
 			await requireStaffAtReturn(ctx, input.returnId, RETURN_PROCESS_ROLES);
 			return runService(() =>
 				returnsService.receiveReturn(ctx.db, {
 					returnId: input.returnId,
 					actorUserId: ctx.session.user.id,
+					items: input.items,
 				}),
 			);
 		}),

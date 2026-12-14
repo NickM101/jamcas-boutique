@@ -3,7 +3,7 @@ import "varlock/auto-load";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 
 import { ENV } from "./env";
 import { createDb } from "./index";
@@ -62,6 +62,7 @@ import {
 } from "./schema/sales";
 import {
 	garmentUnits,
+	returnItemUnits,
 	saleItemUnits,
 	stockTransferItemUnits,
 } from "./schema/units";
@@ -944,9 +945,24 @@ describe("garment unit constraints", () => {
 					.returning(),
 			{
 				errno: "23505",
-				constraint: "stock_transfer_item_units_garment_unit_key",
+				constraint: "stock_transfer_item_units_active_unit_key",
 			},
 		);
+
+		// Releasing the first holder frees the unit for a later transfer; the
+		// old link stays as history.
+		await db
+			.update(stockTransferItemUnits)
+			.set({ releasedAt: new Date() })
+			.where(
+				and(
+					eq(stockTransferItemUnits.transferItemId, item.id),
+					eq(stockTransferItemUnits.garmentUnitId, unit.id),
+				),
+			);
+		await db
+			.insert(stockTransferItemUnits)
+			.values({ transferItemId: secondItem.id, garmentUnitId: unit.id });
 
 		await expectDbError(
 			() => db.delete(garmentUnits).where(eq(garmentUnits.id, unit.id)),
@@ -1002,6 +1018,165 @@ describe("garment unit constraints", () => {
 			.from(saleItemUnits)
 			.where(eq(saleItemUnits.saleItemId, line.id));
 		expect(remaining?.total).toBe(0);
+	});
+
+	test("frees a sold unit for a later sale once its link is released", async () => {
+		const { branch, variant } = await createSaleFixture();
+		const unit = one(
+			await db
+				.insert(garmentUnits)
+				.values({
+					variantId: variant.id,
+					branchId: branch.id,
+					serial: "SER-SALE-REUSE",
+				})
+				.returning(),
+		);
+		const firstSale = one(
+			await db
+				.insert(sales)
+				.values({
+					reference: "SALE-REUSE-1",
+					idempotencyKey: "idem-reuse-1",
+					channel: "POS",
+					branchId: branch.id,
+					subtotalMinor: 1_000,
+					totalMinor: 1_000,
+				})
+				.returning(),
+		);
+		const firstLine = one(
+			await db
+				.insert(saleItems)
+				.values({
+					saleId: firstSale.id,
+					variantId: variant.id,
+					quantity: 1,
+					unitPriceMinor: 1_000,
+					lineTotalMinor: 1_000,
+					skuSnapshot: "SKU-001",
+					productNameSnapshot: "Aurora Maxi Dress",
+				})
+				.returning(),
+		);
+		await db
+			.insert(saleItemUnits)
+			.values({ saleItemId: firstLine.id, garmentUnitId: unit.id });
+
+		const secondSale = one(
+			await db
+				.insert(sales)
+				.values({
+					reference: "SALE-REUSE-2",
+					idempotencyKey: "idem-reuse-2",
+					channel: "POS",
+					branchId: branch.id,
+					subtotalMinor: 1_000,
+					totalMinor: 1_000,
+				})
+				.returning(),
+		);
+		const secondLine = one(
+			await db
+				.insert(saleItems)
+				.values({
+					saleId: secondSale.id,
+					variantId: variant.id,
+					quantity: 1,
+					unitPriceMinor: 1_000,
+					lineTotalMinor: 1_000,
+					skuSnapshot: "SKU-001",
+					productNameSnapshot: "Aurora Maxi Dress",
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(saleItemUnits)
+					.values({ saleItemId: secondLine.id, garmentUnitId: unit.id }),
+			{ errno: "23505", constraint: "sale_item_units_active_unit_key" },
+		);
+
+		await db
+			.update(saleItemUnits)
+			.set({ releasedAt: new Date() })
+			.where(
+				and(
+					eq(saleItemUnits.saleItemId, firstLine.id),
+					eq(saleItemUnits.garmentUnitId, unit.id),
+				),
+			);
+		await db
+			.insert(saleItemUnits)
+			.values({ saleItemId: secondLine.id, garmentUnitId: unit.id });
+	});
+
+	test("keeps return unit history reusable across returns", async () => {
+		const { branch, variant, sale, line, ret } = await createReturnFixture();
+		const unit = one(
+			await db
+				.insert(garmentUnits)
+				.values({
+					variantId: variant.id,
+					branchId: branch.id,
+					serial: "SER-RETURN-REUSE",
+				})
+				.returning(),
+		);
+		const firstItem = one(
+			await db
+				.insert(returnItems)
+				.values({
+					returnId: ret.id,
+					saleItemId: line.id,
+					variantId: variant.id,
+					quantity: 1,
+					condition: "SELLABLE",
+					unitRefundMinor: 1_000,
+					refundMinor: 1_000,
+				})
+				.returning(),
+		);
+		const secondReturn = one(
+			await db
+				.insert(returns)
+				.values({
+					reference: "RET-REUSE-2",
+					saleId: sale.id,
+					branchId: branch.id,
+					reason: "Returned again",
+				})
+				.returning(),
+		);
+		const secondItem = one(
+			await db
+				.insert(returnItems)
+				.values({
+					returnId: secondReturn.id,
+					saleItemId: line.id,
+					variantId: variant.id,
+					quantity: 1,
+					condition: "DAMAGED",
+					unitRefundMinor: 1_000,
+					refundMinor: 1_000,
+				})
+				.returning(),
+		);
+
+		await db
+			.insert(returnItemUnits)
+			.values({ returnItemId: firstItem.id, garmentUnitId: unit.id });
+		await db
+			.insert(returnItemUnits)
+			.values({ returnItemId: secondItem.id, garmentUnitId: unit.id });
+
+		const [total] = await db
+			.select({ value: count() })
+			.from(returnItemUnits)
+			.where(eq(returnItemUnits.garmentUnitId, unit.id));
+		expect(total?.value).toBe(2);
 	});
 });
 

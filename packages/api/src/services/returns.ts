@@ -18,11 +18,17 @@ import {
 } from "@jamcas-boutique/db/schema/returns";
 import { payments, saleItems, sales } from "@jamcas-boutique/db/schema/sales";
 import {
+	garmentUnits,
+	returnItemUnits,
+	saleItemUnits,
+} from "@jamcas-boutique/db/schema/units";
+import {
 	and,
 	asc,
 	desc,
 	eq,
 	inArray,
+	isNull,
 	like,
 	ne,
 	notInArray,
@@ -32,6 +38,7 @@ import {
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
 import { ensureAndLockInventory } from "./inventory";
+import { lockUnitsByIds, trackingModesByVariant } from "./unit-allocation";
 
 /**
  * Returns, refunds and loyalty compensation (S-004; FR-09..FR-12).
@@ -78,6 +85,24 @@ export type ReturnItemDetail = ReturnItemRow & {
 		soldQuantity: number;
 		lineTotalMinor: number;
 	};
+	/** Physical units received for this line, with their post-return status. */
+	units?: Array<{
+		id: string;
+		serial: string;
+		status: (typeof garmentUnits.$inferSelect)["status"];
+		releasedAt: Date | null;
+	}>;
+};
+
+export type ReceiveReturnInput = {
+	returnId: string;
+	actorUserId: string;
+	reason?: string | null;
+	/**
+	 * Explicit units per return item (serialized variants). Omitted, the oldest
+	 * units still linked to the sale item are returned.
+	 */
+	items?: Array<{ returnItemId: string; unitIds: string[] }>;
 };
 
 export type ReturnDetail = ReturnRow & {
@@ -230,12 +255,40 @@ async function loadReturnDetail(
 			.orderBy(asc(returnStatusHistory.createdAt)),
 	]);
 
+	const itemIds = itemRows.map((row) => row.item.id);
+	const unitRows =
+		itemIds.length === 0
+			? []
+			: await executor
+					.select({
+						returnItemId: returnItemUnits.returnItemId,
+						unit: garmentUnits,
+						releasedAt: returnItemUnits.releasedAt,
+					})
+					.from(returnItemUnits)
+					.innerJoin(
+						garmentUnits,
+						eq(garmentUnits.id, returnItemUnits.garmentUnitId),
+					)
+					.where(inArray(returnItemUnits.returnItemId, itemIds))
+					.orderBy(asc(garmentUnits.serial));
+	const unitsByItem = Map.groupBy(unitRows, (row) => row.returnItemId);
+
 	return {
 		...row.ret,
 		sale: row.sale,
 		branch: row.branch,
 		customerProfile: row.customer?.id ? row.customer : null,
-		items: itemRows.map((item) => ({ ...item.item, saleItem: item.saleItem })),
+		items: itemRows.map((item) => ({
+			...item.item,
+			saleItem: item.saleItem,
+			units: (unitsByItem.get(item.item.id) ?? []).map((entry) => ({
+				id: entry.unit.id,
+				serial: entry.unit.serial,
+				status: entry.unit.status,
+				releasedAt: entry.releasedAt,
+			})),
+		})),
 		refunds: refundRows,
 		history: historyRows,
 	};
@@ -501,10 +554,16 @@ export async function rejectReturn(
  * Receive the garments. Sellable, restockable items go back to on-hand stock
  * with an audited ADJUSTMENT movement; damaged or explicitly non-restocked
  * items never change stock (S-004).
+ *
+ * Serialized lines resolve their physical units from the sale item's active
+ * sale links (oldest first) or from explicit unit ids in the input. Every
+ * returned unit releases its sale link; sellable restocked units go back to
+ * IN_STOCK, damaged units become DAMAGED and a sellable non-restocked unit
+ * stays closed as SOLD so the projection never counts it.
  */
 export async function receiveReturn(
 	db: Database,
-	input: { returnId: string; actorUserId: string; reason?: string | null },
+	input: ReceiveReturnInput,
 ): Promise<ReturnDetail> {
 	return await db.transaction(async (tx) => {
 		const row = await lockReturn(tx, input.returnId);
@@ -518,21 +577,166 @@ export async function receiveReturn(
 			);
 		}
 
+		// Serialise unit resolution for every return against this sale.
+		const [sale] = await tx
+			.select()
+			.from(sales)
+			.where(eq(sales.id, row.saleId))
+			.for("update");
+		if (!sale) {
+			throw new ServiceError("NOT_FOUND", "Sale not found");
+		}
+
 		const items = await tx
 			.select()
 			.from(returnItems)
 			.where(eq(returnItems.returnId, row.id))
 			.orderBy(asc(returnItems.variantId));
 
+		const explicitByItem = new Map<string, string[]>();
+		for (const explicit of input.items ?? []) {
+			if (explicitByItem.has(explicit.returnItemId)) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"Each return item may list units once",
+				);
+			}
+			if (new Set(explicit.unitIds).size !== explicit.unitIds.length) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"A unit may appear only once per return item",
+				);
+			}
+			explicitByItem.set(explicit.returnItemId, explicit.unitIds);
+		}
+		const itemIds = new Set(items.map((item) => item.id));
+		for (const returnItemId of explicitByItem.keys()) {
+			if (!itemIds.has(returnItemId)) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"Return item does not belong to this return",
+				);
+			}
+		}
+
+		const modes = await trackingModesByVariant(
+			tx,
+			items.map((item) => item.variantId),
+		);
+
 		for (const item of items) {
-			if (!item.restock || item.condition !== "SELLABLE") {
+			const explicit = explicitByItem.get(item.id);
+			const mode = modes.get(item.variantId);
+			// Lock the inventory row before units, matching every other flow.
+			const restocks = item.restock && item.condition === "SELLABLE";
+			const stock = restocks
+				? await ensureAndLockInventory(tx, item.variantId, row.branchId)
+				: null;
+
+			// Active sale links are the only source of returned units. They
+			// may outlive a switch to QUANTITY tracking, so they decide unit
+			// handling even when the variant is no longer SERIALIZED.
+			const activeLinks = await tx
+				.select({ unit: garmentUnits })
+				.from(saleItemUnits)
+				.innerJoin(
+					garmentUnits,
+					eq(garmentUnits.id, saleItemUnits.garmentUnitId),
+				)
+				.where(
+					and(
+						eq(saleItemUnits.saleItemId, item.saleItemId),
+						isNull(saleItemUnits.releasedAt),
+					),
+				)
+				.orderBy(asc(garmentUnits.receivedAt), asc(garmentUnits.serial));
+			const activeIds = activeLinks.map((link) => link.unit.id);
+
+			if (mode !== "SERIALIZED" && activeIds.length === 0) {
+				if (explicit && explicit.length > 0) {
+					throw new ServiceError(
+						"BAD_REQUEST",
+						"Unit ids only apply to serialized variants",
+					);
+				}
+			} else {
+				let chosen: string[];
+				if (explicit) {
+					if (explicit.length !== item.quantity) {
+						throw new ServiceError(
+							"BAD_REQUEST",
+							"Return quantity must equal the number of units",
+						);
+					}
+					const activeSet = new Set(activeIds);
+					for (const unitId of explicit) {
+						if (!activeSet.has(unitId)) {
+							throw new ServiceError(
+								"BAD_REQUEST",
+								"A unit does not belong to this sale item",
+							);
+						}
+					}
+					chosen = explicit;
+				} else {
+					if (activeIds.length < item.quantity) {
+						throw new ServiceError(
+							"CONFLICT",
+							`Only ${activeIds.length} unit(s) remain for this sale item`,
+						);
+					}
+					chosen = activeIds.slice(0, item.quantity);
+				}
+
+				const units = await lockUnitsByIds(tx, chosen);
+				for (const unit of units) {
+					if (unit.status !== "SOLD") {
+						throw new ServiceError(
+							"CONFLICT",
+							`Returned unit ${unit.serial} is in status ${unit.status}`,
+						);
+					}
+				}
+
+				const now = new Date();
+				await tx.insert(returnItemUnits).values(
+					units.map((unit) => ({
+						returnItemId: item.id,
+						garmentUnitId: unit.id,
+						// The return claim ends as soon as the garment is
+						// received: the row is history, not an active holder.
+						releasedAt: now,
+					})),
+				);
+				await tx
+					.update(saleItemUnits)
+					.set({ releasedAt: now })
+					.where(
+						and(
+							eq(saleItemUnits.saleItemId, item.saleItemId),
+							inArray(saleItemUnits.garmentUnitId, chosen),
+							isNull(saleItemUnits.releasedAt),
+						),
+					);
+
+				if (restocks) {
+					await tx
+						.update(garmentUnits)
+						.set({ status: "IN_STOCK", soldAt: null })
+						.where(inArray(garmentUnits.id, chosen));
+				} else if (item.condition === "DAMAGED") {
+					await tx
+						.update(garmentUnits)
+						.set({ status: "DAMAGED" })
+						.where(inArray(garmentUnits.id, chosen));
+				}
+				// Sellable but non-restocked: the unit stays SOLD (closed and
+				// outside the sellable pool), matching the stock projection.
+			}
+
+			if (!stock) {
 				continue;
 			}
-			const stock = await ensureAndLockInventory(
-				tx,
-				item.variantId,
-				row.branchId,
-			);
 			await tx
 				.update(inventory)
 				.set({ quantityOnHand: stock.quantityOnHand + item.quantity })

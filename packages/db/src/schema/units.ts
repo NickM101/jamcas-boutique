@@ -7,7 +7,6 @@ import {
 	primaryKey,
 	text,
 	timestamp,
-	unique,
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
@@ -79,9 +78,15 @@ export const garmentUnits = pgTable(
 
 /**
  * Link tables between a business document and the physical units it holds
- * (U-007). The unique key on the unit is the database guard that one garment
- * can only ever be in one holder of that kind, so double allocation fails
- * even under concurrency.
+ * (U-007). `released_at` ends a holder's claim without deleting the history,
+ * so the same garment can be reserved, sold, returned or transferred again
+ * later. The partial unique index on the unit (WHERE released_at IS NULL) is
+ * the database guard that one garment can only be in one *active* holder of
+ * that kind, so double allocation fails even under concurrency.
+ *
+ * `return_item_units` keeps no unit-level unique index: a unit may legitimately
+ * come back through several returns over its life, and the return item row
+ * already records the condition at each receipt.
  */
 export const stockTransferItemUnits = pgTable(
 	"stock_transfer_item_units",
@@ -92,12 +97,13 @@ export const stockTransferItemUnits = pgTable(
 		garmentUnitId: uuid("garment_unit_id")
 			.notNull()
 			.references(() => garmentUnits.id, { onDelete: "restrict" }),
+		releasedAt: timestamp("released_at", { withTimezone: true }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.transferItemId, table.garmentUnitId] }),
-		unique("stock_transfer_item_units_garment_unit_key").on(
-			table.garmentUnitId,
-		),
+		uniqueIndex("stock_transfer_item_units_active_unit_key")
+			.on(table.garmentUnitId)
+			.where(sql`${table.releasedAt} is null`),
 	],
 );
 
@@ -110,12 +116,13 @@ export const reservationAllocationUnits = pgTable(
 		garmentUnitId: uuid("garment_unit_id")
 			.notNull()
 			.references(() => garmentUnits.id, { onDelete: "restrict" }),
+		releasedAt: timestamp("released_at", { withTimezone: true }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.allocationId, table.garmentUnitId] }),
-		unique("reservation_allocation_units_garment_unit_key").on(
-			table.garmentUnitId,
-		),
+		uniqueIndex("reservation_allocation_units_active_unit_key")
+			.on(table.garmentUnitId)
+			.where(sql`${table.releasedAt} is null`),
 	],
 );
 
@@ -128,10 +135,13 @@ export const saleItemUnits = pgTable(
 		garmentUnitId: uuid("garment_unit_id")
 			.notNull()
 			.references(() => garmentUnits.id, { onDelete: "restrict" }),
+		releasedAt: timestamp("released_at", { withTimezone: true }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.saleItemId, table.garmentUnitId] }),
-		unique("sale_item_units_garment_unit_key").on(table.garmentUnitId),
+		uniqueIndex("sale_item_units_active_unit_key")
+			.on(table.garmentUnitId)
+			.where(sql`${table.releasedAt} is null`),
 	],
 );
 
@@ -144,10 +154,10 @@ export const returnItemUnits = pgTable(
 		garmentUnitId: uuid("garment_unit_id")
 			.notNull()
 			.references(() => garmentUnits.id, { onDelete: "restrict" }),
+		releasedAt: timestamp("released_at", { withTimezone: true }),
 	},
 	(table) => [
 		primaryKey({ columns: [table.returnItemId, table.garmentUnitId] }),
-		unique("return_item_units_garment_unit_key").on(table.garmentUnitId),
 	],
 );
 

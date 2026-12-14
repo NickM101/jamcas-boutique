@@ -15,7 +15,7 @@ import {
 	garmentUnits,
 	stockTransferItemUnits,
 } from "@jamcas-boutique/db/schema/units";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { isUniqueViolation } from "./admin/shared";
@@ -112,7 +112,12 @@ async function lockItemUnits(tx: Transaction, transferItemId: string) {
 	const links = await tx
 		.select({ unitId: stockTransferItemUnits.garmentUnitId })
 		.from(stockTransferItemUnits)
-		.where(eq(stockTransferItemUnits.transferItemId, transferItemId))
+		.where(
+			and(
+				eq(stockTransferItemUnits.transferItemId, transferItemId),
+				isNull(stockTransferItemUnits.releasedAt),
+			),
+		)
 		.orderBy(asc(stockTransferItemUnits.garmentUnitId));
 
 	if (links.length === 0) {
@@ -187,7 +192,12 @@ async function resolveTransferUnits(
 	const alreadyLinked = await tx
 		.select({ unitId: stockTransferItemUnits.garmentUnitId })
 		.from(stockTransferItemUnits)
-		.where(inArray(stockTransferItemUnits.garmentUnitId, allUnitIds))
+		.where(
+			and(
+				inArray(stockTransferItemUnits.garmentUnitId, allUnitIds),
+				isNull(stockTransferItemUnits.releasedAt),
+			),
+		)
 		.limit(1);
 	if (alreadyLinked.length > 0) {
 		throw new ServiceError("CONFLICT", "A unit is already on another transfer");
@@ -618,6 +628,17 @@ export async function receiveTransfer(
 							units.map((unit) => unit.id),
 						),
 					);
+				// The transfer receipt ends this holder's claim; the unit can be
+				// transferred, reserved or sold again from its new branch.
+				await tx
+					.update(stockTransferItemUnits)
+					.set({ releasedAt: new Date() })
+					.where(
+						and(
+							eq(stockTransferItemUnits.transferItemId, item.id),
+							isNull(stockTransferItemUnits.releasedAt),
+						),
+					);
 			}
 
 			const row = await ensureAndLockInventory(
@@ -755,6 +776,20 @@ export async function cancelTransfer(
 					note: `Transfer ${transfer.reference} cancelled; stock restored to source`,
 				});
 			}
+		}
+
+		// Cancelling ends every active unit link, including a pending transfer
+		// whose units never left stock.
+		for (const item of items) {
+			await tx
+				.update(stockTransferItemUnits)
+				.set({ releasedAt: new Date() })
+				.where(
+					and(
+						eq(stockTransferItemUnits.transferItemId, item.id),
+						isNull(stockTransferItemUnits.releasedAt),
+					),
+				);
 		}
 
 		const [updated] = await tx
