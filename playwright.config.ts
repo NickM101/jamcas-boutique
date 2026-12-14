@@ -20,6 +20,9 @@ import { defineConfig, devices } from "@playwright/test";
 // - measurements: the measurements, consent and recommendation specs. They
 //   share the customer account and the consent spec mutates its events, so
 //   they run after every project that signs in as that customer.
+// - admin: the administration specs. They mutate shared state (branch
+//   settings, the customer's role assignments and the audit trail), so they
+//   run after every project that signs in as the customer.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -44,6 +47,7 @@ export default defineConfig({
 				"**/online-checkout.spec.ts",
 				"**/loyalty.spec.ts",
 				"**/measurements-recs.spec.ts",
+				"**/admin.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -92,10 +96,27 @@ export default defineConfig({
 				storageState: "e2e/.auth/customer.json",
 			},
 		},
+		{
+			// Runs last: the specs grant and revoke the customer's staff role
+			// and edit branch settings while other projects may still be using
+			// that account or those settings.
+			name: "admin",
+			testMatch: "**/admin.spec.ts",
+			dependencies: ["setup", "measurements"],
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/staff.json",
+			},
+		},
 	],
 	webServer: [
 		{
-			command: "bun run --cwd apps/server dev",
+			// Same entry point as `bun run dev` in apps/server, but preloaded so
+			// varlock's leak detector does not reject product-image URLs built
+			// from the (public) BETTER_AUTH_URL. See e2e/varlock-prevent-leaks.ts.
+			command:
+				"bun --preload ../../e2e/varlock-prevent-leaks.ts --hot src/index.ts",
+			cwd: "apps/server",
 			url: "http://localhost:3000",
 			reuseExistingServer: !process.env.CI,
 			timeout: 180_000,
