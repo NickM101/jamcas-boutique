@@ -17,6 +17,9 @@ import { defineConfig, devices } from "@playwright/test";
 //   customer session, so they depend on setup and reuse customer.json.
 // - loyalty: the POS earning/redemption and customer loyalty account specs.
 //   They act as the same customer, so they run after the customer project.
+// - measurements: the measurements, consent and recommendation specs. They
+//   share the customer account and the consent spec mutates its events, so
+//   they run after every project that signs in as that customer.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -40,6 +43,7 @@ export default defineConfig({
 				"**/reservation-lifecycle.spec.ts",
 				"**/online-checkout.spec.ts",
 				"**/loyalty.spec.ts",
+				"**/measurements-recs.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -75,6 +79,18 @@ export default defineConfig({
 			testMatch: "**/loyalty.spec.ts",
 			dependencies: ["setup", "customer"],
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			// Also waits for the reservation project: it browses products and
+			// books as the same customer, and the consent spec deletes that
+			// profile's events on opt-out.
+			name: "measurements",
+			testMatch: "**/measurements-recs.spec.ts",
+			dependencies: ["setup", "reservations", "customer", "loyalty"],
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/customer.json",
+			},
 		},
 	],
 	webServer: [
