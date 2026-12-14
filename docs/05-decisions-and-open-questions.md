@@ -135,6 +135,13 @@ Unit-tracking decisions (serialized inventory), confirmed by the owner.
 | U-002 | Unit selection is manual: staff pick a unit by dress/serial from a list, with a serial text input that also accepts scanner input if a scanner is ever used. No barcode scanner, label printer or scanning workflow is required in MVP.                                                                                               | Confirmed |
 | U-003 | Unit serials are auto-generated from the SKU plus a zero-padded sequence, with an optional manufacturer code stored per unit; generated serials and non-null manufacturer codes are unique.                                                                                                                                           | Confirmed |
 
+Paid priority reservation decisions (these revise D-017, which deferred them).
+
+| ID     | Decision                                                                                                                                                                                                                                                                                                                | Status    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| PR-001 | Paid priority reservations are in scope: a fixed KES 200 fee guarantees a fitting slot by allowing one extra fitting beyond the normal capacity. The fee is credited toward a purchase, refunded when the customer cancels at least 24 hours before the appointment, and otherwise non-refundable but still creditable. | Confirmed |
+| PR-002 | Priority fees are collected through the existing payment provider abstraction and recorded against the reservation with an idempotent reference; the credited amount is applied at the fitting sale.                                                                                                                    | Confirmed |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
