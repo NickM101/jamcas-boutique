@@ -61,7 +61,7 @@ test("clicking a product opens the detail page with variants", async ({
 
 	await page.getByRole("link", { name: /Aurora Maxi Dress/ }).click();
 
-	await expect(page).toHaveURL(/\/products\/JB-DR-001$/);
+	await expect(page).toHaveURL(/\/products\/aurora-maxi-dress$/);
 	await expect(
 		page.getByRole("heading", { name: "Aurora Maxi Dress" }),
 	).toBeVisible();

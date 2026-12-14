@@ -3,6 +3,7 @@
 import { Button } from "@jamcas-boutique/ui/components/button";
 import { Label } from "@jamcas-boutique/ui/components/label";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
+import { BadgeCheck, History, ReceiptText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { StaffErrorState } from "@/app/staff/_components/staff-error-state";
@@ -446,8 +447,14 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 	return (
 		<div className="space-y-6">
 			<div>
-				<h1 className="text-2xl font-semibold">Point of sale</h1>
-				<p className="text-muted-foreground text-sm">
+				<h1 className="flex items-center gap-2.5 text-2xl font-semibold">
+					<ReceiptText
+						aria-hidden="true"
+						className="text-primary size-8 shrink-0"
+					/>
+					Point of sale
+				</h1>
+				<p className="text-muted-foreground text-[15px]">
 					Create an in-store sale, split the payment across cash and M-Pesa, and
 					convert a fitting reservation when the customer takes the garments.
 				</p>
@@ -633,12 +640,18 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 									</div>
 								) : null}
 
+								{lines.length === 0 ? (
+									<p className="text-muted-foreground text-[15px]">
+										Add an item above to complete this sale.
+									</p>
+								) : null}
 								<Button
 									type="button"
-									className="min-h-11 w-full sm:w-auto"
+									className="min-h-13 w-full gap-2 text-base sm:w-auto"
 									onClick={handleComplete}
 									disabled={!canComplete}
 								>
+									<BadgeCheck aria-hidden="true" />
 									{createSale.isPending
 										? "Creating…"
 										: `Complete sale · ${formatKes(totalMinor)}`}
@@ -651,7 +664,14 @@ export function SalesScreen({ reservationId = null }: SalesScreenProps) {
 							aria-labelledby="recent-sales-heading"
 						>
 							<div className="flex flex-wrap items-end justify-between gap-2">
-								<h2 id="recent-sales-heading" className="text-lg font-semibold">
+								<h2
+									id="recent-sales-heading"
+									className="flex items-center gap-2 text-lg font-semibold"
+								>
+									<History
+										aria-hidden="true"
+										className="text-primary size-6 shrink-0"
+									/>
 									Recent sales
 								</h2>
 								<div className="w-full max-w-[12rem] space-y-1">

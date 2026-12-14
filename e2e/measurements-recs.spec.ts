@@ -334,6 +334,6 @@ test("the dashboard recommends in-stock products with reasons and working links"
 	}
 
 	await link.click();
-	await expect(page).toHaveURL(/\/products\/[A-Z0-9-]+$/);
+	await expect(page).toHaveURL(/\/products\/[a-z0-9-]+$/);
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
