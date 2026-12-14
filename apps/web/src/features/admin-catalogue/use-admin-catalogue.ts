@@ -48,6 +48,18 @@ function useInvalidateProducts() {
 	};
 }
 
+/** Unit receipts and write-offs change both the unit list and stock levels. */
+function useInvalidateUnits() {
+	const trpc = useTRPC();
+	const queryClient = useQueryClient();
+	return async () => {
+		await Promise.all([
+			queryClient.invalidateQueries({ queryKey: trpc.admin.units.pathKey() }),
+			queryClient.invalidateQueries({ queryKey: trpc.inventory.pathKey() }),
+		]);
+	};
+}
+
 export function useCreateProduct() {
 	const trpc = useTRPC();
 	const invalidate = useInvalidateProducts();
@@ -139,18 +151,28 @@ export function useVariantUnits(variantId: string | null) {
 /** Receive one or more physical units for a serialized variant. */
 export function useReceiveUnits() {
 	const trpc = useTRPC();
-	const invalidate = useInvalidateProducts();
+	const invalidateProducts = useInvalidateProducts();
+	const invalidateUnits = useInvalidateUnits();
 	return useMutation(
-		trpc.admin.units.receive.mutationOptions({ onSuccess: invalidate }),
+		trpc.admin.units.receive.mutationOptions({
+			onSuccess: async () => {
+				await Promise.all([invalidateProducts(), invalidateUnits()]);
+			},
+		}),
 	);
 }
 
 /** Write off an in-stock unit as damaged. */
 export function useDamageUnit() {
 	const trpc = useTRPC();
-	const invalidate = useInvalidateProducts();
+	const invalidateProducts = useInvalidateProducts();
+	const invalidateUnits = useInvalidateUnits();
 	return useMutation(
-		trpc.admin.units.damage.mutationOptions({ onSuccess: invalidate }),
+		trpc.admin.units.damage.mutationOptions({
+			onSuccess: async () => {
+				await Promise.all([invalidateProducts(), invalidateUnits()]);
+			},
+		}),
 	);
 }
 

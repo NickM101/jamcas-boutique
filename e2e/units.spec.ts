@@ -222,10 +222,7 @@ test("OWNER receives two serialized units for a new variant", async ({
 		"2 unit(s) received.",
 	);
 
-	// Product bug workaround: useReceiveUnits only invalidates the products
-	// query, not admin.units.list, so the panel keeps showing its old list
-	// until a reload. Reload before asserting the rendered table.
-	await page.reload();
+	// The receipt invalidates admin.units.list, so the panel updates in place.
 	const unitTable = unitsPanel.getByRole("table", { name: `Units for ${SKU}` });
 	for (const serial of [SERIAL_A, SERIAL_B]) {
 		const row = unitTable.getByRole("row", { name: new RegExp(serial) });
