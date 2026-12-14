@@ -110,13 +110,20 @@ export function InventoryTable({
 									<td className="px-3 py-3 whitespace-nowrap">
 										{formatVariant(row.size, row.colour)}
 									</td>
-									<td className="px-3 py-3 text-right tabular-nums">
+									<td
+										data-testid="inventory-on-hand"
+										className="px-3 py-3 text-right tabular-nums"
+									>
 										{row.quantityOnHand}
 									</td>
-									<td className="px-3 py-3 text-right tabular-nums">
+									<td
+										data-testid="inventory-reserved"
+										className="px-3 py-3 text-right tabular-nums"
+									>
 										{row.quantityReserved}
 									</td>
 									<td
+										data-testid="inventory-available"
 										className={cn(
 											"px-3 py-3 text-right",
 											low && "text-destructive",

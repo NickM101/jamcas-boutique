@@ -2,6 +2,14 @@ import { defineConfig, devices } from "@playwright/test";
 
 // E2E config lives at the repo root: tests are in ./e2e, the API runs on
 // port 3000 and the web app on port 3001.
+//
+// Projects:
+// - setup: creates the staff/customer auth state once per run
+//   (e2e/.auth/*.json, gitignored).
+// - chromium: public storefront specs, independent of auth.
+// - staff: authenticated staff specs, depends on setup and reuses the saved
+//   staff storageState. staff-auth.spec.ts overrides it per describe block for
+//   the unauthenticated and non-staff cases.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -15,8 +23,22 @@ export default defineConfig({
 	},
 	projects: [
 		{
+			name: "setup",
+			testMatch: "**/staff.setup.ts",
+		},
+		{
 			name: "chromium",
+			testIgnore: "**/staff-*.spec.ts",
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "staff",
+			testMatch: "**/staff-*.spec.ts",
+			dependencies: ["setup"],
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/staff.json",
+			},
 		},
 	],
 	webServer: [
