@@ -219,6 +219,8 @@ export async function seed(db: Database) {
 					holdGraceMinutes: 30,
 					pendingExpiryHours: 24,
 					requiresReservationConfirmation: false,
+					maxDiscountPercent: 10,
+					onlineSaleHoldMinutes: 30,
 				})
 				.onConflictDoNothing();
 		}

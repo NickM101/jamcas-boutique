@@ -65,6 +65,11 @@ export function createTestDb(): Database {
 export async function resetDatabase(db: Database) {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"payment_events",
+			"payments",
+			"sale_status_history",
+			"sale_items",
+			"sales",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",
@@ -153,6 +158,8 @@ export async function createBranchSettings(
 				holdGraceMinutes: 30,
 				pendingExpiryHours: 24,
 				requiresReservationConfirmation: false,
+				maxDiscountPercent: 10,
+				onlineSaleHoldMinutes: 30,
 				...overrides,
 			})
 			.returning(),

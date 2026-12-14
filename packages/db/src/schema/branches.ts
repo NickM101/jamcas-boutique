@@ -63,6 +63,12 @@ export const branchSettings = pgTable(
 		)
 			.notNull()
 			.default(false),
+		/** Discount ceiling for SALES staff (S-007); OWNER/MANAGER may exceed. */
+		maxDiscountPercent: integer("max_discount_percent").notNull().default(10),
+		/** How long an online checkout holds stock before expiring (S-005). */
+		onlineSaleHoldMinutes: integer("online_sale_hold_minutes")
+			.notNull()
+			.default(30),
 		...timestamps(),
 	},
 	(table) => [
@@ -90,6 +96,14 @@ export const branchSettings = pgTable(
 		check(
 			"branch_settings_closed_weekdays_check",
 			sql`${table.closedWeekdays} <@ '{0,1,2,3,4,5,6}'::integer[]`,
+		),
+		check(
+			"branch_settings_max_discount_percent_check",
+			sql`${table.maxDiscountPercent} >= 0 AND ${table.maxDiscountPercent} <= 100`,
+		),
+		check(
+			"branch_settings_online_sale_hold_minutes_check",
+			sql`${table.onlineSaleHoldMinutes} > 0`,
 		),
 	],
 );

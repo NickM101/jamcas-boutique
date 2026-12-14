@@ -31,6 +31,13 @@ import {
 	reservationStatusHistory,
 	reservations,
 } from "./schema/reservations";
+import {
+	paymentEvents,
+	payments,
+	saleItems,
+	saleStatusHistory,
+	sales,
+} from "./schema/sales";
 import { seed } from "./seed";
 
 /**
@@ -58,6 +65,11 @@ const db = createDb({ DATABASE_URL: resolveTestDatabaseUrl() });
 beforeEach(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"payment_events",
+			"payments",
+			"sale_status_history",
+			"sale_items",
+			"sales",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",
@@ -88,6 +100,11 @@ beforeEach(async () => {
 afterAll(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"payment_events",
+			"payments",
+			"sale_status_history",
+			"sale_items",
+			"sales",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",
@@ -269,6 +286,36 @@ async function createReservationFixture() {
 		startAt,
 		endAt,
 	};
+}
+
+/**
+ * Catalogue + inventory + customer profile + sale. Covers every parent row
+ * the sale, payment and payment-event tables reference.
+ */
+async function createSaleFixture() {
+	const { branch, variant } = await createCatalogueFixture();
+	const customer = await createAuthUser("sale-customer");
+	const profile = one(
+		await db
+			.insert(customerProfiles)
+			.values({ userId: customer.id, fullName: "Sale Customer" })
+			.returning(),
+	);
+	const sale = one(
+		await db
+			.insert(sales)
+			.values({
+				reference: "SALE-20261214-00000001",
+				idempotencyKey: "idem-1",
+				channel: "POS",
+				branchId: branch.id,
+				customerProfileId: profile.id,
+				subtotalMinor: 1_000,
+				totalMinor: 1_000,
+			})
+			.returning(),
+	);
+	return { branch, variant, customer, profile, sale };
 }
 
 describe("catalogue constraints", () => {
@@ -791,6 +838,204 @@ describe("reservation status history append-only guard", () => {
 			{
 				errno: "23514",
 				constraint: "reservation_status_history_transition_check",
+			},
+		);
+	});
+});
+
+describe("sale constraints", () => {
+	test("rejects overpayment", async () => {
+		const { branch } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						reference: "SALE-OVERPAY",
+						idempotencyKey: "sale-overpay",
+						channel: "POS",
+						branchId: branch.id,
+						subtotalMinor: 1_000,
+						totalMinor: 1_000,
+						amountPaidMinor: 1_001,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_amount_paid_lte_total_check" },
+		);
+	});
+
+	test("rejects a sale total that does not equal subtotal minus discount", async () => {
+		const { branch } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						reference: "SALE-BAD-TOTAL",
+						idempotencyKey: "sale-bad-total",
+						channel: "POS",
+						branchId: branch.id,
+						subtotalMinor: 1_000,
+						discountMinor: 100,
+						totalMinor: 950,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_total_check" },
+		);
+	});
+
+	test("rejects a duplicate idempotency key", async () => {
+		const { sale } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						reference: "SALE-DUPLICATE-KEY",
+						idempotencyKey: sale.idempotencyKey,
+						channel: "POS",
+						branchId: sale.branchId,
+						subtotalMinor: 100,
+						totalMinor: 100,
+					})
+					.returning(),
+			{ errno: "23505", constraint: "sales_idempotency_key_key" },
+		);
+	});
+});
+
+describe("sale item constraints", () => {
+	test("rejects a line total that does not match price times quantity minus discount", async () => {
+		const { sale, variant } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(saleItems)
+					.values({
+						saleId: sale.id,
+						variantId: variant.id,
+						quantity: 2,
+						unitPriceMinor: 100,
+						lineTotalMinor: 201,
+						skuSnapshot: "SKU-001",
+						productNameSnapshot: "Aurora Maxi Dress",
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sale_items_line_total_check" },
+		);
+	});
+
+	test("rejects the same variant twice in one sale", async () => {
+		const { sale, variant } = await createSaleFixture();
+		const line = {
+			saleId: sale.id,
+			variantId: variant.id,
+			quantity: 1,
+			unitPriceMinor: 100,
+			lineTotalMinor: 100,
+			skuSnapshot: "SKU-001",
+			productNameSnapshot: "Aurora Maxi Dress",
+		};
+		await db.insert(saleItems).values(line);
+
+		await expectDbError(() => db.insert(saleItems).values(line).returning(), {
+			errno: "23505",
+			constraint: "sale_items_sale_variant_key",
+		});
+	});
+});
+
+describe("payment constraints", () => {
+	test("rejects a non-positive payment amount", async () => {
+		const { sale } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(payments)
+					.values({
+						saleId: sale.id,
+						method: "CASH",
+						amountMinor: 0,
+						idempotencyKey: "payment-zero",
+					})
+					.returning(),
+			{ errno: "23514", constraint: "payments_amount_minor_positive_check" },
+		);
+	});
+
+	test("deduplicates payment events by provider and event id", async () => {
+		const { sale } = await createSaleFixture();
+		const event = {
+			provider: "PAYSTACK",
+			providerEventId: "evt-001",
+			eventType: "charge.success",
+			saleId: sale.id,
+		};
+		await db.insert(paymentEvents).values(event);
+
+		await expectDbError(
+			() => db.insert(paymentEvents).values(event).returning(),
+			{ errno: "23505", constraint: "payment_events_provider_event_key" },
+		);
+	});
+});
+
+describe("sale status history append-only guard", () => {
+	test("rejects updates and deletes of recorded transitions", async () => {
+		const { sale } = await createSaleFixture();
+		const history = one(
+			await db
+				.insert(saleStatusHistory)
+				.values({
+					saleId: sale.id,
+					fromStatus: null,
+					toStatus: "PENDING_PAYMENT",
+					reason: "Created",
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.update(saleStatusHistory)
+					.set({ reason: "edited" })
+					.where(sql`${saleStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.delete(saleStatusHistory)
+					.where(sql`${saleStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+	});
+
+	test("rejects a no-op transition row", async () => {
+		const { sale } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(saleStatusHistory)
+					.values({
+						saleId: sale.id,
+						fromStatus: "PAID",
+						toStatus: "PAID",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "sale_status_history_transition_check",
 			},
 		);
 	});

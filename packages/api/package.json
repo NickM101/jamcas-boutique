@@ -8,6 +8,7 @@
 	"scripts": {
 		"check-types": "tsc --noEmit",
 		"reservations:expire": "bun src/scripts/expire-reservations.ts",
+		"sales:expire": "bun src/scripts/expire-sales.ts",
 		"test": "bun test"
 	},
 	"dependencies": {

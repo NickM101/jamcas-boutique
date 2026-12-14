@@ -1,5 +1,7 @@
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "@jamcas-boutique/api/routers/index";
+import { ServiceError } from "@jamcas-boutique/api/services/errors";
+import { handlePaystackWebhook } from "@jamcas-boutique/api/services/payments";
 import { LocalMediaStorage } from "@jamcas-boutique/media";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -23,6 +25,36 @@ app.use(
 );
 
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
+
+// Paystack webhook (S-009). The raw body is required for HMAC verification, so
+// it is read as text before any parsing. Disabled when no secret is configured.
+app.post("/payments/paystack/webhook", async (c) => {
+	const secretKey = ENV.PAYSTACK_SECRET_KEY;
+	if (!secretKey) {
+		return c.json({ error: "Paystack is not configured" }, 503);
+	}
+
+	const rawBody = await c.req.text();
+	const signature = c.req.header("x-paystack-signature") ?? "";
+	const { db } = await createContext({ context: c });
+
+	try {
+		const result = await handlePaystackWebhook(db, {
+			rawBody,
+			signature,
+			secretKey,
+		});
+		return c.json({ received: true, duplicate: result.duplicate });
+	} catch (error) {
+		if (error instanceof ServiceError) {
+			return c.json(
+				{ error: error.message },
+				error.code === "FORBIDDEN" ? 401 : 400,
+			);
+		}
+		throw error;
+	}
+});
 
 // Serve files written by the local media driver in development.
 // With the Cloudinary driver the browser loads images directly from Cloudinary.

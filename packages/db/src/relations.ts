@@ -9,5 +9,6 @@ export const relations = {
 	...schema.customerRelations,
 	...schema.inventoryRelations,
 	...schema.reservationsRelations,
+	...schema.salesRelations,
 	...schema.authRelations,
 };
