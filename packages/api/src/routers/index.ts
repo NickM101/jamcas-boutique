@@ -1,5 +1,6 @@
 import { authedProcedure, publicProcedure, router } from "../index";
 import { accountRouter } from "./account";
+import { adminRouter } from "./admin";
 import { catalogueRouter } from "./catalogue";
 import { engagementRouter } from "./engagement";
 import { inventoryRouter } from "./inventory";
@@ -29,5 +30,6 @@ export const appRouter = router({
 	reservations: reservationsRouter,
 	sales: salesRouter,
 	transfers: transfersRouter,
+	admin: adminRouter,
 });
 export type AppRouter = typeof appRouter;

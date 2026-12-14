@@ -27,6 +27,8 @@ export const categories = pgTable(
 		slug: text("slug").notNull().unique(),
 		description: text("description"),
 		parentId: uuid("parent_id"),
+		/** Referenced categories are deactivated, never deleted (A-003). */
+		active: boolean("active").notNull().default(true),
 		...timestamps(),
 	},
 	(table) => [
@@ -44,6 +46,8 @@ export const occasions = pgTable("occasions", {
 	name: text("name").notNull(),
 	slug: text("slug").notNull().unique(),
 	description: text("description"),
+	/** Referenced occasions are deactivated, never deleted (A-003). */
+	active: boolean("active").notNull().default(true),
 	...timestamps(),
 });
 

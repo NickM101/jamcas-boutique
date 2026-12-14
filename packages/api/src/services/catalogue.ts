@@ -229,11 +229,19 @@ export async function getProduct(db: Database, input: GetProductInput) {
 }
 
 export async function listCategories(db: Database) {
-	return await db.select().from(categories).orderBy(categories.name);
+	return await db
+		.select()
+		.from(categories)
+		.where(eq(categories.active, true))
+		.orderBy(categories.name);
 }
 
 export async function listOccasions(db: Database) {
-	return await db.select().from(occasions).orderBy(occasions.name);
+	return await db
+		.select()
+		.from(occasions)
+		.where(eq(occasions.active, true))
+		.orderBy(occasions.name);
 }
 
 export async function listActiveBranches(db: Database) {

@@ -7,6 +7,7 @@ import { count, eq, sql } from "drizzle-orm";
 
 import { ENV } from "./env";
 import { createDb } from "./index";
+import { auditLogs } from "./schema/audit";
 import { user } from "./schema/auth";
 import { branches, branchSettings, userRoles } from "./schema/branches";
 import {
@@ -74,6 +75,7 @@ const db = createDb({ DATABASE_URL: resolveTestDatabaseUrl() });
 beforeEach(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"audit_logs",
 			"loyalty_transactions",
 			"loyalty_accounts",
 			"loyalty_rules",
@@ -114,6 +116,7 @@ beforeEach(async () => {
 afterAll(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"audit_logs",
 			"loyalty_transactions",
 			"loyalty_accounts",
 			"loyalty_rules",
@@ -1279,6 +1282,39 @@ describe("loyalty constraints", () => {
 				errno: "23514",
 				constraint: "loyalty_rules_effective_window_check",
 			},
+		);
+	});
+});
+
+describe("audit log append-only guard", () => {
+	test("rejects updates and deletes of recorded entries", async () => {
+		const entry = one(
+			await db
+				.insert(auditLogs)
+				.values({
+					action: "product.create",
+					entityType: "product",
+					entityId: "00000000-0000-4000-8000-000000000001",
+					after: { name: "Aurora Maxi Dress" },
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.update(auditLogs)
+					.set({ action: "edited" })
+					.where(sql`${auditLogs.id} = ${entry.id}`);
+			},
+			{ errno: "P0001" },
+		);
+
+		await expectDbError(
+			async () => {
+				await db.delete(auditLogs).where(sql`${auditLogs.id} = ${entry.id}`);
+			},
+			{ errno: "P0001" },
 		);
 	});
 });

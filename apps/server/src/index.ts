@@ -1,5 +1,11 @@
 import { trpcServer } from "@hono/trpc-server";
+import { requireRole } from "@jamcas-boutique/api/authz";
 import { appRouter } from "@jamcas-boutique/api/routers/index";
+import { addProductImage } from "@jamcas-boutique/api/services/admin/catalogue";
+import {
+	MAX_IMAGE_BYTES,
+	validateImageUpload,
+} from "@jamcas-boutique/api/services/admin/images";
 import { ServiceError } from "@jamcas-boutique/api/services/errors";
 import { handlePaystackWebhook } from "@jamcas-boutique/api/services/payments";
 import { LocalMediaStorage } from "@jamcas-boutique/media";
@@ -9,7 +15,7 @@ import { logger } from "hono/logger";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
-import { auth, media } from "./services";
+import { auth, db, media } from "./services";
 
 const app = new Hono();
 
@@ -67,6 +73,101 @@ app.get("/media/:name", async (c) => {
 	return new Response(file, {
 		headers: { "Cache-Control": "public, max-age=31536000, immutable" },
 	});
+});
+
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Staff product image upload (A-010). Authorization and validation happen
+ * server-side: the session is resolved from the request headers, the caller
+ * must be OWNER/MANAGER, and the bytes (not the filename or client MIME) must
+ * be a JPEG, PNG or WebP of at most 5 MB. The product_images row is written by
+ * the API service so sort order and the single-primary invariant hold.
+ */
+app.post("/media/upload", async (c) => {
+	const session = await auth.api.getSession({ headers: c.req.raw.headers });
+
+	let caller: Awaited<ReturnType<typeof requireRole>>;
+	try {
+		caller = await requireRole(db, session, ["OWNER", "MANAGER"]);
+	} catch (error) {
+		const code = (error as { code?: string }).code;
+		if (code === "UNAUTHORIZED") {
+			return c.json({ error: "Authentication required" }, 401);
+		}
+		if (code === "FORBIDDEN") {
+			return c.json(
+				{ error: "You do not have permission for this action" },
+				403,
+			);
+		}
+		throw error;
+	}
+
+	const body = await c.req.parseBody().catch(() => null);
+	if (!body) {
+		return c.json({ error: "Invalid multipart form data" }, 400);
+	}
+	const file = body.file;
+	const productId = body.productId;
+	const alt = body.alt;
+
+	if (!(file instanceof File)) {
+		return c.json({ error: "file is required" }, 400);
+	}
+	if (typeof productId !== "string" || !UUID_PATTERN.test(productId)) {
+		return c.json({ error: "productId is required" }, 400);
+	}
+	if (file.size > MAX_IMAGE_BYTES) {
+		return c.json({ error: "Images must be at most 5 MB" }, 413);
+	}
+
+	const bytes = new Uint8Array(await file.arrayBuffer());
+	let contentType: ReturnType<typeof validateImageUpload>;
+	try {
+		contentType = validateImageUpload({
+			bytes,
+			declaredType: file.type,
+			size: file.size,
+		});
+	} catch (error) {
+		if (error instanceof ServiceError) {
+			return c.json({ error: error.message }, 400);
+		}
+		throw error;
+	}
+
+	const stored = await media.upload({
+		data: bytes,
+		filename: file.name || "image",
+		contentType,
+	});
+
+	try {
+		const image = await addProductImage(db, {
+			productId,
+			publicId: stored.publicId,
+			secureUrl: stored.url,
+			alt:
+				typeof alt === "string" && alt.trim() ? alt.trim().slice(0, 200) : null,
+			actorUserId: caller.userId,
+		});
+		return c.json(image, 201);
+	} catch (error) {
+		// Do not leave an orphaned file when the database write fails.
+		await media.delete(stored.publicId).catch(() => {});
+		if (error instanceof ServiceError) {
+			const status =
+				error.code === "NOT_FOUND"
+					? 404
+					: error.code === "CONFLICT"
+						? 409
+						: 400;
+			return c.json({ error: error.message }, status);
+		}
+		throw error;
+	}
 });
 
 app.use(

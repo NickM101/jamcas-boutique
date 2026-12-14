@@ -65,6 +65,7 @@ export function createTestDb(): Database {
 export async function resetDatabase(db: Database) {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"audit_logs",
 			"loyalty_transactions",
 			"loyalty_accounts",
 			"loyalty_rules",
