@@ -107,6 +107,15 @@ Administration slice decisions. Proposed defaults.
 | A-009 | Administrative mutations are written to an append-only `audit_logs` table (actor, action, entity type/id, before/after JSON, timestamp) in the same transaction.                                      | Proposed default |
 | A-010 | Image uploads accept JPEG/PNG/WebP up to 5 MB, validated server-side by MIME type and size, stored through the media package (local driver in development, Cloudinary in production).                 | Proposed default |
 
+PWA slice decisions. Proposed defaults.
+
+| ID    | Decision                                                                                                                                                                                                                                                                                                                              | Status           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| W-001 | The web app is installable through a web manifest (standalone display, theme/background colours, 192 px and 512 px PNG icons including a maskable one) and a registered service worker.                                                                                                                                               | Proposed default |
+| W-002 | A hand-written service worker (no build plugin) precaches only the offline shell and static assets. Navigations are network-first with an offline fallback page, and tRPC/API/auth responses and anything customer-specific are never cached. It is not registered in development by default (opt-in flag) to avoid HMR interference. | Proposed default |
+| W-003 | Offline mode serves a static offline page for product, checkout, staff and account routes and never presents cached inventory as live. Checkout and payment actions are blocked offline; the UI does not claim availability it cannot verify.                                                                                         | Proposed default |
+| W-004 | The install prompt uses `beforeinstallprompt` when the browser fires it, is dismissible, and remembers dismissal locally; iOS gets short "Add to Home Screen" instructions instead.                                                                                                                                                   | Proposed default |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
