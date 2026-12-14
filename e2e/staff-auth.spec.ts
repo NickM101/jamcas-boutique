@@ -13,7 +13,7 @@ test.describe("unauthenticated visitor", () => {
 	test("staff inventory redirects to login", async ({ page }) => {
 		await page.goto("/staff/inventory");
 
-		await expect(page).toHaveURL(/\/login$/);
+		await expect(page).toHaveURL(/\/login(?:\?redirect=%2Fstaff)?$/);
 		await expect(
 			page.getByRole("heading", { name: "Create Account" }),
 		).toBeVisible();

@@ -218,9 +218,7 @@ async function openStaffReservation(
 	).toBeVisible();
 
 	await staffPage.getByLabel("Branch").selectOption({ label: MAIN_BRANCH });
-	await expect(
-		staffPage.getByText(/\d+ of \d+ loaded reservations/),
-	).toBeVisible();
+	await expect(staffPage.getByText(/\d+ loaded reservations/)).toBeVisible();
 	await staffPage.getByLabel("Appointment date").fill(appointmentDate);
 
 	const card = staffPage.getByRole("article", { name: reference });

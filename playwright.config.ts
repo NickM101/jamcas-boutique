@@ -23,6 +23,10 @@ import { defineConfig, devices } from "@playwright/test";
 // - admin: the administration specs. They mutate shared state (branch
 //   settings, the customer's role assignments and the audit trail), so they
 //   run after every project that signs in as the customer.
+// - returns: the return request/processing specs. They sign in as the
+//   customer and open a staff context, complete sales and refunds on the
+//   shared customer account, so they run after admin and before
+//   notifications.
 // - notifications: the inbox/bell specs. They act as the same customer as the
 //   reservation, checkout and loyalty projects, so they run after all of them
 //   (and after admin, which mutates the customer's roles and branch settings)
@@ -56,6 +60,7 @@ export default defineConfig({
 				"**/loyalty.spec.ts",
 				"**/measurements-recs.spec.ts",
 				"**/admin.spec.ts",
+				"**/returns.spec.ts",
 				"**/notifications.spec.ts",
 				"**/pwa.spec.ts",
 			],
@@ -119,6 +124,21 @@ export default defineConfig({
 			},
 		},
 		{
+			// Returns/refunds lifecycle. It signs in as the customer (return
+			// requests) and opens a second staff browser context (processing),
+			// and it completes sales/refunds on the shared customer account, so
+			// it runs after admin (which mutates that account's roles and branch
+			// settings) and before notifications (which asserts unread deltas).
+			name: "returns",
+			testMatch: "**/returns.spec.ts",
+			dependencies: ["setup", "customer", "admin"],
+			fullyParallel: false,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/customer.json",
+			},
+		},
+		{
 			// Runs after every project that shares the customer session: the
 			// specs assert unread-count deltas on that account. Serial mode
 			// inside the spec keeps the reservation/staff/sale steps ordered.
@@ -131,6 +151,7 @@ export default defineConfig({
 				"loyalty",
 				"measurements",
 				"admin",
+				"returns",
 			],
 			fullyParallel: false,
 			use: { ...devices["Desktop Chrome"] },
