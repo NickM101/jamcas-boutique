@@ -30,6 +30,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 	CASH: "Cash",
 	MPESA: "M-Pesa",
 	CARD: "Card",
+	LOYALTY: "Loyalty points",
 };
 
 /** POS counter methods (S-003): cash and M-Pesa are recorded by staff. */

@@ -62,7 +62,7 @@ export type SaleStatus =
 
 export type SaleChannel = "ONLINE" | "POS";
 
-export type PaymentMethod = PosPaymentMethod | "CARD";
+export type PaymentMethod = PosPaymentMethod | "CARD" | "LOYALTY";
 
 export type SaleItem = {
 	id: string;
