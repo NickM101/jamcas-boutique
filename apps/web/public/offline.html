@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#1f4d3a" />
+		<title>Offline · Jamcas Boutique</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--background: #f7f1e6;
+				--foreground: #1c1a17;
+				--muted: #5f5a51;
+				--accent: #1f4d3a;
+				--border: #d9d1c2;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--background: #14120f;
+					--foreground: #f4efe5;
+					--muted: #b3aca0;
+					--accent: #8fc7ad;
+					--border: #3a352d;
+				}
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				min-height: 100svh;
+				display: grid;
+				place-items: center;
+				padding: 1.5rem;
+				background: var(--background);
+				color: var(--foreground);
+				font-family:
+					ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+			}
+			main {
+				width: 100%;
+				max-width: 26rem;
+				border: 1px solid var(--border);
+				padding: 2rem 1.5rem;
+			}
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 0.75rem;
+				margin-bottom: 1.5rem;
+			}
+			.brand svg {
+				width: 2.5rem;
+				height: 2.5rem;
+				flex: none;
+				color: var(--accent);
+			}
+			.brand strong {
+				font-size: 1rem;
+				letter-spacing: 0.02em;
+			}
+			h1 {
+				font-size: 1.5rem;
+				line-height: 1.2;
+				margin: 0 0 0.75rem;
+			}
+			p {
+				margin: 0 0 0.75rem;
+				line-height: 1.5;
+			}
+			.muted {
+				color: var(--muted);
+				font-size: 0.875rem;
+			}
+			button {
+				margin-top: 0.75rem;
+				min-height: 2.75rem;
+				width: 100%;
+				border: 1px solid var(--accent);
+				background: var(--accent);
+				color: var(--background);
+				font: inherit;
+				font-weight: 600;
+				cursor: pointer;
+			}
+			button:focus-visible {
+				outline: 2px solid var(--foreground);
+				outline-offset: 2px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="brand">
+				<svg viewBox="0 0 64 64" aria-hidden="true">
+					<path
+						d="M32 8c-6 0-10 4-10 9s4 8 10 8"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="3"
+						stroke-linecap="round"
+					/>
+					<path
+						d="M32 25 10 43h44L32 25Z M10 43h44"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="3"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<strong>Jamcas Boutique</strong>
+			</div>
+			<h1>You’re offline</h1>
+			<p>
+				This page was saved so you can still open the app without a connection.
+				Live stock, prices, reservations and payments are unavailable until you
+				reconnect.
+			</p>
+			<p class="muted">
+				Reconnect to continue shopping or to manage a booking.
+			</p>
+			<button type="button" onclick="window.location.reload()">Try again</button>
+		</main>
+	</body>
+</html>
