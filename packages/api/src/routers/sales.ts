@@ -64,6 +64,7 @@ const createPosInput = z.object({
 	reservationId: z.uuid().optional(),
 	discountMinor: z.number().int().min(0).optional(),
 	discountReason: z.string().trim().max(500).optional(),
+	loyaltyPoints: z.number().int().min(0).optional(),
 	notes: z.string().trim().max(1000).optional(),
 });
 

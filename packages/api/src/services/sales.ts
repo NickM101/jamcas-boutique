@@ -39,6 +39,7 @@ import {
 
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
+import { earnForSale, redeemForSale } from "./loyalty";
 import type { PaymentProvider } from "./payments";
 
 /**
@@ -73,6 +74,8 @@ export type CreatePosSaleInput = {
 	discountReason?: string | null;
 	notes?: string | null;
 	actorUserId: string;
+	/** Points to redeem as LOYALTY tender; requires a customer profile (L-004). */
+	loyaltyPoints?: number;
 	/** OWNER/MANAGER may exceed the branch discount ceiling (S-007). */
 	canExceedDiscountLimit?: boolean;
 };
@@ -821,12 +824,27 @@ export async function createPosSale(
 		}
 
 		const totalMinor = subtotalMinor - discountMinor;
-		const amountPaidMinor = input.payments.reduce(
+		const tenderedMinor = input.payments.reduce(
 			(sum, payment) => sum + payment.amountMinor,
 			0,
 		);
-		if (amountPaidMinor > totalMinor) {
+		if (tenderedMinor > totalMinor) {
 			throw new ServiceError("BAD_REQUEST", "Payments exceed the sale total");
+		}
+
+		const loyaltyPoints = input.loyaltyPoints ?? 0;
+		if (!Number.isInteger(loyaltyPoints) || loyaltyPoints < 0) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Loyalty points must be a non-negative integer",
+			);
+		}
+		const customerProfileId = input.customerProfileId ?? null;
+		if (loyaltyPoints > 0 && !customerProfileId) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Loyalty redemption requires a customer profile",
+			);
 		}
 
 		for (const line of lines) {
@@ -856,7 +874,7 @@ export async function createPosSale(
 				subtotalMinor,
 				discountMinor,
 				totalMinor,
-				amountPaidMinor,
+				amountPaidMinor: tenderedMinor,
 				discountReason: input.discountReason?.trim() ?? null,
 				notes: input.notes ?? null,
 			})
@@ -918,6 +936,18 @@ export async function createPosSale(
 			);
 		}
 
+		let amountPaidMinor = tenderedMinor;
+		if (loyaltyPoints > 0 && customerProfileId) {
+			const loyaltyMinor = await redeemForSale(tx, {
+				saleId: sale.id,
+				customerProfileId,
+				saleTotalMinor: totalMinor,
+				points: loyaltyPoints,
+				actorUserId: input.actorUserId,
+			});
+			amountPaidMinor += loyaltyMinor;
+		}
+
 		const fullyPaid = amountPaidMinor === totalMinor;
 		await tx
 			.update(sales)
@@ -949,6 +979,7 @@ export async function createPosSale(
 				actorUserId: input.actorUserId,
 				reason: "POS sale completed",
 			});
+			await earnForSale(tx, sale.id);
 		}
 
 		return await loadSaleDetail(tx, sale.id);
@@ -967,6 +998,12 @@ export async function addPosPayment(
 		throw new ServiceError(
 			"BAD_REQUEST",
 			"Payment amount must be a positive integer",
+		);
+	}
+	if (input.method === "LOYALTY") {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"Loyalty points can only be redeemed when creating a POS sale",
 		);
 	}
 
@@ -1064,6 +1101,7 @@ export async function addPosPayment(
 				actorUserId: input.actorUserId,
 				reason: "POS sale completed",
 			});
+			await earnForSale(tx, sale.id);
 		}
 
 		return await loadSaleDetail(tx, sale.id);
@@ -1354,6 +1392,7 @@ export async function confirmOnlinePayment(
 			actorUserId: null,
 			reason: `Online payment confirmed (${input.provider.name})`,
 		});
+		await earnForSale(tx, sale.id);
 
 		const [updated] = await tx
 			.select()
@@ -1541,6 +1580,7 @@ export async function completeSale(db: Database, input: CompleteSaleInput) {
 		if (!updated) {
 			throw new ServiceError("CONFLICT", "Sale could not be completed");
 		}
+		await earnForSale(tx, sale.id);
 		return updated;
 	});
 }

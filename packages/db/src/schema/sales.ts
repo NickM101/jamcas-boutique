@@ -31,11 +31,15 @@ export const saleStatus = pgEnum("sale_status", [
 	"EXPIRED",
 ]);
 
-/** POS methods are CASH/MPESA (S-003); online provider payments may be CARD. */
+/**
+ * POS methods are CASH/MPESA (S-003); online provider payments may be CARD.
+ * LOYALTY is a tender settled from a customer's points balance (L-004).
+ */
 export const paymentMethod = pgEnum("payment_method", [
 	"CASH",
 	"MPESA",
 	"CARD",
+	"LOYALTY",
 ]);
 
 export const paymentStatus = pgEnum("payment_status", [

@@ -11,6 +11,7 @@ import {
 	productVariants,
 } from "./schema/catalogue";
 import { inventory } from "./schema/inventory";
+import { loyaltyRules } from "./schema/loyalty";
 
 /**
  * Deterministic development seed for the catalogue + inventory slice.
@@ -346,6 +347,20 @@ export async function seed(db: Database) {
 					.onConflictDoNothing();
 			}
 		}
+
+		// Default loyalty policy (L-002). ON CONFLICT DO NOTHING keeps locally
+		// tuned rates intact when the seed is re-run.
+		await tx
+			.insert(loyaltyRules)
+			.values({
+				id: seedId(8, 0),
+				earnRatePointsPerHundred: 1,
+				redeemValueMinorPerPoint: 100,
+				minRedeemPoints: 100,
+				maxRedeemPercent: 50,
+				effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+			})
+			.onConflictDoNothing();
 	});
 }
 

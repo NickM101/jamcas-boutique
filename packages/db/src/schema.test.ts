@@ -25,6 +25,11 @@ import {
 	stockTransfers,
 } from "./schema/inventory";
 import {
+	loyaltyAccounts,
+	loyaltyRules,
+	loyaltyTransactions,
+} from "./schema/loyalty";
+import {
 	appointments,
 	reservationAllocations,
 	reservationItems,
@@ -65,6 +70,9 @@ const db = createDb({ DATABASE_URL: resolveTestDatabaseUrl() });
 beforeEach(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"loyalty_transactions",
+			"loyalty_accounts",
+			"loyalty_rules",
 			"payment_events",
 			"payments",
 			"sale_status_history",
@@ -100,6 +108,9 @@ beforeEach(async () => {
 afterAll(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"loyalty_transactions",
+			"loyalty_accounts",
+			"loyalty_rules",
 			"payment_events",
 			"payments",
 			"sale_status_history",
@@ -316,6 +327,24 @@ async function createSaleFixture() {
 			.returning(),
 	);
 	return { branch, variant, customer, profile, sale };
+}
+
+/** Customer profile + loyalty account for ledger constraint tests. */
+async function createLoyaltyFixture(pointsBalance = 100) {
+	const customer = await createAuthUser("loyalty-customer");
+	const profile = one(
+		await db
+			.insert(customerProfiles)
+			.values({ userId: customer.id, fullName: "Loyalty Customer" })
+			.returning(),
+	);
+	const account = one(
+		await db
+			.insert(loyaltyAccounts)
+			.values({ customerProfileId: profile.id, pointsBalance })
+			.returning(),
+	);
+	return { customer, profile, account };
 }
 
 describe("catalogue constraints", () => {
@@ -1037,6 +1066,142 @@ describe("sale status history append-only guard", () => {
 				errno: "23514",
 				constraint: "sale_status_history_transition_check",
 			},
+		);
+	});
+});
+
+describe("loyalty constraints", () => {
+	test("rejects a negative account balance projection", async () => {
+		const { account } = await createLoyaltyFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.update(loyaltyAccounts)
+					.set({ pointsBalance: -1 })
+					.where(sql`${loyaltyAccounts.id} = ${account.id}`),
+			{
+				errno: "23514",
+				constraint: "loyalty_accounts_points_balance_check",
+			},
+		);
+	});
+
+	test("rejects a zero points delta", async () => {
+		const { account } = await createLoyaltyFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(loyaltyTransactions)
+					.values({
+						accountId: account.id,
+						type: "ADJUST",
+						pointsDelta: 0,
+						balanceAfter: 100,
+						idempotencyKey: "ADJUST:zero",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "loyalty_transactions_points_delta_check",
+			},
+		);
+	});
+
+	test("rejects a negative balance_after", async () => {
+		const { account } = await createLoyaltyFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(loyaltyTransactions)
+					.values({
+						accountId: account.id,
+						type: "REDEEM",
+						pointsDelta: -10,
+						balanceAfter: -1,
+						idempotencyKey: "REDEEM:negative",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "loyalty_transactions_balance_after_check",
+			},
+		);
+	});
+
+	test("deduplicates ledger idempotency keys", async () => {
+		const { account } = await createLoyaltyFixture();
+		const entry = {
+			accountId: account.id,
+			type: "EARN" as const,
+			pointsDelta: 10,
+			balanceAfter: 110,
+			idempotencyKey: "EARN:duplicate",
+		};
+		await db.insert(loyaltyTransactions).values(entry);
+
+		await expectDbError(
+			() => db.insert(loyaltyTransactions).values(entry).returning(),
+			{
+				errno: "23505",
+				constraint: "loyalty_transactions_idempotency_key_key",
+			},
+		);
+	});
+
+	test("rejects a rule whose effective window ends before it starts", async () => {
+		await expectDbError(
+			() =>
+				db
+					.insert(loyaltyRules)
+					.values({
+						effectiveFrom: new Date("2026-01-02T00:00:00Z"),
+						effectiveTo: new Date("2026-01-01T00:00:00Z"),
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "loyalty_rules_effective_window_check",
+			},
+		);
+	});
+});
+
+describe("loyalty ledger append-only guard", () => {
+	test("rejects updates and deletes of posted entries", async () => {
+		const { account } = await createLoyaltyFixture();
+		const entry = one(
+			await db
+				.insert(loyaltyTransactions)
+				.values({
+					accountId: account.id,
+					type: "EARN",
+					pointsDelta: 10,
+					balanceAfter: 110,
+					idempotencyKey: "EARN:append-only",
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.update(loyaltyTransactions)
+					.set({ reason: "edited" })
+					.where(sql`${loyaltyTransactions.id} = ${entry.id}`);
+			},
+			{ errno: "P0001" },
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.delete(loyaltyTransactions)
+					.where(sql`${loyaltyTransactions.id} = ${entry.id}`);
+			},
+			{ errno: "P0001" },
 		);
 	});
 });

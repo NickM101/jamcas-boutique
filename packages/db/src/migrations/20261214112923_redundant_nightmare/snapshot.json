@@ -1,0 +1,945 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "4213809a-9eb4-4e15-bf17-7415f916a78a",
+	"prevIds": ["8e85345a-ff59-4d58-99ea-c494dff4c97b"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "loyalty_transaction_type"],
+			"writes": [
+				"s|enum|public.loyalty_transaction_type",
+				"n|enum|public.loyalty_transaction_type",
+				"e|enum|public.loyalty_transaction_type",
+				"n|type|public.loyalty_transaction_type"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "alter_enum",
+			"statementTarget": ["enum", "public", "payment_method"],
+			"writes": ["s|enum|public.payment_method"],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "loyalty_accounts"],
+			"writes": [
+				"s|tbl|public.loyalty_accounts",
+				"n|tbl|public.loyalty_accounts",
+				"e|tbl|public.loyalty_accounts",
+				"n|rel|public.loyalty_accounts",
+				"n|type|public.loyalty_accounts",
+				"n|rel|public.loyalty_accounts_pkey",
+				"n|rel|public.loyalty_accounts_customer_profile_id_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "loyalty_rules"],
+			"writes": [
+				"s|tbl|public.loyalty_rules",
+				"n|tbl|public.loyalty_rules",
+				"e|tbl|public.loyalty_rules",
+				"n|rel|public.loyalty_rules",
+				"n|type|public.loyalty_rules",
+				"n|rel|public.loyalty_rules_pkey"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "loyalty_transactions"],
+			"writes": [
+				"s|tbl|public.loyalty_transactions",
+				"n|tbl|public.loyalty_transactions",
+				"e|tbl|public.loyalty_transactions",
+				"n|rel|public.loyalty_transactions",
+				"n|type|public.loyalty_transactions",
+				"n|rel|public.loyalty_transactions_pkey",
+				"n|rel|public.loyalty_transactions_idempotency_key_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.loyalty_transaction_type"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"loyalty_rules",
+				"loyalty_rules_effective_from_idx"
+			],
+			"writes": [
+				"s|idx|public.loyalty_rules_effective_from_idx",
+				"n|idx|public.loyalty_rules_effective_from_idx",
+				"e|idx|public.loyalty_rules_effective_from_idx",
+				"n|rel|public.loyalty_rules_effective_from_idx"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_rules",
+				"n|sch|public",
+				"n|col|public.loyalty_rules.effective_from"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"loyalty_transactions",
+				"loyalty_transactions_account_created_idx"
+			],
+			"writes": [
+				"s|idx|public.loyalty_transactions_account_created_idx",
+				"n|idx|public.loyalty_transactions_account_created_idx",
+				"e|idx|public.loyalty_transactions_account_created_idx",
+				"n|rel|public.loyalty_transactions_account_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.account_id",
+				"n|col|public.loyalty_transactions.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"loyalty_transactions",
+				"loyalty_transactions_sale_idx"
+			],
+			"writes": [
+				"s|idx|public.loyalty_transactions_sale_idx",
+				"n|idx|public.loyalty_transactions_sale_idx",
+				"e|idx|public.loyalty_transactions_sale_idx",
+				"n|rel|public.loyalty_transactions_sale_idx"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.sale_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "loyalty_accounts"],
+			"writes": [
+				"s|fk|public.loyalty_accounts.loyalty_accounts_customer_profile_id_customer_profiles_id_fkey",
+				"n|fk|public.loyalty_accounts.loyalty_accounts_customer_profile_id_customer_profiles_id_fkey",
+				"e|fk|public.loyalty_accounts.loyalty_accounts_customer_profile_id_customer_profiles_id_fkey",
+				"n|con|public.loyalty_accounts.loyalty_accounts_customer_profile_id_customer_profiles_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_accounts",
+				"n|sch|public",
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|col|public.loyalty_accounts.customer_profile_id",
+				"n|col|public.customer_profiles.id",
+				"e|uniqueness|public.customer_profiles.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "loyalty_transactions"],
+			"writes": [
+				"s|fk|public.loyalty_transactions.loyalty_transactions_account_id_loyalty_accounts_id_fkey",
+				"n|fk|public.loyalty_transactions.loyalty_transactions_account_id_loyalty_accounts_id_fkey",
+				"e|fk|public.loyalty_transactions.loyalty_transactions_account_id_loyalty_accounts_id_fkey",
+				"n|con|public.loyalty_transactions.loyalty_transactions_account_id_loyalty_accounts_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|tbl|public.loyalty_accounts",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.account_id",
+				"n|col|public.loyalty_accounts.id",
+				"e|uniqueness|public.loyalty_accounts.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "loyalty_transactions"],
+			"writes": [
+				"s|fk|public.loyalty_transactions.loyalty_transactions_sale_id_sales_id_fkey",
+				"n|fk|public.loyalty_transactions.loyalty_transactions_sale_id_sales_id_fkey",
+				"e|fk|public.loyalty_transactions.loyalty_transactions_sale_id_sales_id_fkey",
+				"n|con|public.loyalty_transactions.loyalty_transactions_sale_id_sales_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.sale_id",
+				"n|col|public.sales.id",
+				"e|uniqueness|public.sales.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "loyalty_transactions"],
+			"writes": [
+				"s|fk|public.loyalty_transactions.loyalty_transactions_payment_id_payments_id_fkey",
+				"n|fk|public.loyalty_transactions.loyalty_transactions_payment_id_payments_id_fkey",
+				"e|fk|public.loyalty_transactions.loyalty_transactions_payment_id_payments_id_fkey",
+				"n|con|public.loyalty_transactions.loyalty_transactions_payment_id_payments_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|tbl|public.payments",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.payment_id",
+				"n|col|public.payments.id",
+				"e|uniqueness|public.payments.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "loyalty_transactions"],
+			"writes": [
+				"s|fk|public.loyalty_transactions.loyalty_transactions_actor_user_id_user_id_fkey",
+				"n|fk|public.loyalty_transactions.loyalty_transactions_actor_user_id_user_id_fkey",
+				"e|fk|public.loyalty_transactions.loyalty_transactions_actor_user_id_user_id_fkey",
+				"n|con|public.loyalty_transactions.loyalty_transactions_actor_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_transactions",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.loyalty_transactions.actor_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "loyalty_accounts",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "loyalty_rules",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "loyalty_transactions",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "loyalty_transaction_type",
+				"values": ["EARN", "REDEEM", "EXPIRE", "ADJUST", "REVERSE"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "customer_profile_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "points_balance",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "earn_rate_points_per_hundred",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "1",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "redeem_value_minor_per_point",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "100",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "min_redeem_points",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "100",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "max_redeem_percent",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "50",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "effective_from",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "effective_to",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "account_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "sale_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "payment_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "type",
+				"type": "loyalty_transaction_type",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "points_delta",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "balance_after",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "reason",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "actor_user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "idempotency_key",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_effective_from_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "effective_from",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_account_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "account_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_sale_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "sale_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_customer_profile_id_customer_profiles_id_fkey",
+				"nameExplicit": false,
+				"columns": ["customer_profile_id"],
+				"schemaTo": "public",
+				"tableTo": "customer_profiles",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_account_id_loyalty_accounts_id_fkey",
+				"nameExplicit": false,
+				"columns": ["account_id"],
+				"schemaTo": "public",
+				"tableTo": "loyalty_accounts",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_sale_id_sales_id_fkey",
+				"nameExplicit": false,
+				"columns": ["sale_id"],
+				"schemaTo": "public",
+				"tableTo": "sales",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_payment_id_payments_id_fkey",
+				"nameExplicit": false,
+				"columns": ["payment_id"],
+				"schemaTo": "public",
+				"tableTo": "payments",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_actor_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["actor_user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_customer_profile_id_key",
+				"nameExplicit": false,
+				"columns": ["customer_profile_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_idempotency_key_key",
+				"nameExplicit": false,
+				"columns": ["idempotency_key"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_points_balance_check",
+				"value": "\"points_balance\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_earn_rate_check",
+				"value": "\"earn_rate_points_per_hundred\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_redeem_value_check",
+				"value": "\"redeem_value_minor_per_point\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_min_redeem_points_check",
+				"value": "\"min_redeem_points\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_max_redeem_percent_check",
+				"value": "\"max_redeem_percent\" >= 0 AND \"max_redeem_percent\" <= 100",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_rules",
+				"name": "loyalty_rules_effective_window_check",
+				"value": "\"effective_to\" IS NULL OR \"effective_to\" > \"effective_from\"",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_points_delta_check",
+				"value": "\"points_delta\" <> 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_transactions",
+				"name": "loyalty_transactions_balance_after_check",
+				"value": "\"balance_after\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "alter",
+			"key": "enums\u0000[\"public\",\"payment_method\"]",
+			"set": {
+				"values": ["CASH", "MPESA", "CARD", "LOYALTY"]
+			}
+		}
+	]
+}

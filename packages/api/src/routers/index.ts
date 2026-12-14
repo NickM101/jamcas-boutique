@@ -2,6 +2,7 @@ import { authedProcedure, publicProcedure, router } from "../index";
 import { accountRouter } from "./account";
 import { catalogueRouter } from "./catalogue";
 import { inventoryRouter } from "./inventory";
+import { loyaltyRouter } from "./loyalty";
 import { reservationsRouter } from "./reservations";
 import { salesRouter } from "./sales";
 import { transfersRouter } from "./transfers";
@@ -20,6 +21,7 @@ export const appRouter = router({
 	catalogue: catalogueRouter,
 	account: accountRouter,
 	inventory: inventoryRouter,
+	loyalty: loyaltyRouter,
 	reservations: reservationsRouter,
 	sales: salesRouter,
 	transfers: transfersRouter,
