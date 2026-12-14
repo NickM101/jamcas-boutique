@@ -116,6 +116,17 @@ PWA slice decisions. Proposed defaults.
 | W-003 | Offline mode serves a static offline page for product, checkout, staff and account routes and never presents cached inventory as live. Checkout and payment actions are blocked offline; the UI does not claim availability it cannot verify.                                                                                         | Proposed default |
 | W-004 | The install prompt uses `beforeinstallprompt` when the browser fires it, is dismissible, and remembers dismissal locally; iOS gets short "Add to Home Screen" instructions instead.                                                                                                                                                   | Proposed default |
 
+Notifications + operational wiring decisions. Proposed defaults.
+
+| ID    | Decision                                                                                                                                                                                                                                                                                    | Status           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| N-001 | Notifications are persisted in a `notifications` table for every recipient (in-app inbox is the guaranteed channel) and delivered externally through a provider interface: a console provider locally/tests, and email (Resend) when `RESEND_API_KEY` is configured. SMS/push are deferred. | Proposed default |
+| N-002 | MVP events: reservation confirmed/cancelled/ready/completed/expired/no-show, online sale paid/completed, payment received, appointment reminders, and staff notices for new reservations and online sales at their branch.                                                                  | Proposed default |
+| N-003 | Each notification has a unique dedupe key (e.g. `RESERVATION_READY:<id>`, `REMINDER:<appointmentId>`), is written inside the originating transaction, and is delivered asynchronously by an idempotent dispatch job that retries pending/failed rows and never resends sent ones.           | Proposed default |
+| N-004 | Customers can list their notifications, see an unread count and mark them read. Notifications are retained 180 days and then deleted by the cleanup job.                                                                                                                                    | Proposed default |
+| O-001 | Scheduled maintenance runs through one `jobs` runner script (reservation expiry, online sale expiry, appointment reminders, notification dispatch, engagement cleanup) so a single cron entry covers operations; the scripts stay individually runnable.                                    | Proposed default |
+| O-002 | Cron itself is deployment configuration, not in-app scheduling: the README documents the single cron command for Fly/Vercel-style hosts, and the runner is safe to execute concurrently (each unit is idempotent).                                                                          | Proposed default |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
