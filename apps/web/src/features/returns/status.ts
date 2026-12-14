@@ -104,7 +104,11 @@ export type StaffAction =
 const APPROVE_ROLES: readonly StaffRole[] = ["OWNER", "MANAGER"];
 const PROCESS_ROLES: readonly StaffRole[] = ["OWNER", "MANAGER", "SALES"];
 
-/** True when an assignment covers the branch (null branch = all branches). */
+/**
+ * True when an assignment covers the branch. A null branch means all
+ * branches, and OWNER reaches every branch even when recorded against one
+ * (mirroring the API's `hasRoleAtBranch`).
+ */
 export function hasBranchRole(
 	assignments: readonly { role: StaffRole; branchId: string | null }[],
 	allowed: readonly StaffRole[],
@@ -113,7 +117,9 @@ export function hasBranchRole(
 	return assignments.some(
 		(assignment) =>
 			allowed.includes(assignment.role) &&
-			(assignment.branchId === null || assignment.branchId === branchId),
+			(assignment.role === "OWNER" ||
+				assignment.branchId === null ||
+				assignment.branchId === branchId),
 	);
 }
 
