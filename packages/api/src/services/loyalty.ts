@@ -630,7 +630,9 @@ export async function earnForSale(
 		(sum, payment) => sum + payment.amountMinor,
 		0,
 	);
-	const eligibleMinor = sale.totalMinor - loyaltyMinor;
+	// A credited priority fitting fee is tender, not a purchase: it never earns.
+	const eligibleMinor =
+		sale.totalMinor - loyaltyMinor - sale.priorityCreditMinor;
 	const points =
 		Math.floor(eligibleMinor / EARN_UNIT_MINOR) * rule.earnRatePointsPerHundred;
 	if (points <= 0) {

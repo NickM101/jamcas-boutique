@@ -79,6 +79,7 @@ export async function resetDatabase(db: Database) {
 			"sale_status_history",
 			"sale_items",
 			"sales",
+			"reservation_payments",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",

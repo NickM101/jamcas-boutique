@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
-import { primaryId, timestamps } from "./columns";
+import { money, primaryId, timestamps } from "./columns";
 
 /** Staff roles (P-007). Authorization is role- plus branch-scoped. */
 export const userRole = pgEnum("user_role", [
@@ -69,6 +69,8 @@ export const branchSettings = pgTable(
 		onlineSaleHoldMinutes: integer("online_sale_hold_minutes")
 			.notNull()
 			.default(30),
+		/** Paid priority fitting fee in minor units (PR-001, default KES 200). */
+		priorityFeeMinor: money("priority_fee_minor").default(20_000),
 		...timestamps(),
 	},
 	(table) => [
@@ -104,6 +106,10 @@ export const branchSettings = pgTable(
 		check(
 			"branch_settings_online_sale_hold_minutes_check",
 			sql`${table.onlineSaleHoldMinutes} > 0`,
+		),
+		check(
+			"branch_settings_priority_fee_minor_check",
+			sql`${table.priorityFeeMinor} >= 0`,
 		),
 	],
 );

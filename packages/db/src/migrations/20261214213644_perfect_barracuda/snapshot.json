@@ -1,0 +1,647 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "be437673-087c-4172-9e8e-10cc7910f99f",
+	"prevIds": ["57f38f7c-1f62-44f3-84c1-0746b43cbe21"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "priority_fee_status"],
+			"writes": [
+				"s|enum|public.priority_fee_status",
+				"n|enum|public.priority_fee_status",
+				"e|enum|public.priority_fee_status",
+				"n|type|public.priority_fee_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "reservation_payment_status"],
+			"writes": [
+				"s|enum|public.reservation_payment_status",
+				"n|enum|public.reservation_payment_status",
+				"e|enum|public.reservation_payment_status",
+				"n|type|public.reservation_payment_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservation_payments"],
+			"writes": [
+				"s|tbl|public.reservation_payments",
+				"n|tbl|public.reservation_payments",
+				"e|tbl|public.reservation_payments",
+				"n|rel|public.reservation_payments",
+				"n|type|public.reservation_payments",
+				"n|rel|public.reservation_payments_pkey",
+				"n|rel|public.reservation_payments_provider_reference_key",
+				"n|rel|public.reservation_payments_idempotency_key_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.reservation_payment_status"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"branch_settings",
+				"priority_fee_minor"
+			],
+			"writes": [
+				"s|col|public.branch_settings.priority_fee_minor",
+				"n|col|public.branch_settings.priority_fee_minor",
+				"e|col|public.branch_settings.priority_fee_minor"
+			],
+			"reads": ["n|tbl|public.branch_settings", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"reservations",
+				"priority_fee_status"
+			],
+			"writes": [
+				"s|col|public.reservations.priority_fee_status",
+				"n|col|public.reservations.priority_fee_status",
+				"e|col|public.reservations.priority_fee_status"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|enum|public.priority_fee_status"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"reservations",
+				"priority_fee_minor"
+			],
+			"writes": [
+				"s|col|public.reservations.priority_fee_minor",
+				"n|col|public.reservations.priority_fee_minor",
+				"e|col|public.reservations.priority_fee_minor"
+			],
+			"reads": ["n|tbl|public.reservations", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": ["column", "public", "sales", "priority_credit_minor"],
+			"writes": [
+				"s|col|public.sales.priority_credit_minor",
+				"n|col|public.sales.priority_credit_minor",
+				"e|col|public.sales.priority_credit_minor"
+			],
+			"reads": ["n|tbl|public.sales", "n|sch|public"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservation_payments",
+				"reservation_payments_reservation_idx"
+			],
+			"writes": [
+				"s|idx|public.reservation_payments_reservation_idx",
+				"n|idx|public.reservation_payments_reservation_idx",
+				"e|idx|public.reservation_payments_reservation_idx",
+				"n|rel|public.reservation_payments_reservation_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservation_payments",
+				"n|sch|public",
+				"n|col|public.reservation_payments.reservation_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_payments"],
+			"writes": [
+				"s|fk|public.reservation_payments.reservation_payments_reservation_id_reservations_id_fkey",
+				"n|fk|public.reservation_payments.reservation_payments_reservation_id_reservations_id_fkey",
+				"e|fk|public.reservation_payments.reservation_payments_reservation_id_reservations_id_fkey",
+				"n|con|public.reservation_payments.reservation_payments_reservation_id_reservations_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_payments",
+				"n|sch|public",
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservation_payments.reservation_id",
+				"n|col|public.reservations.id",
+				"e|uniqueness|public.reservations.id"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "branch_settings"],
+			"writes": [
+				"s|ck|public.branch_settings.branch_settings_priority_fee_minor_check",
+				"n|ck|public.branch_settings.branch_settings_priority_fee_minor_check",
+				"e|ck|public.branch_settings.branch_settings_priority_fee_minor_check",
+				"n|con|public.branch_settings.branch_settings_priority_fee_minor_check"
+			],
+			"reads": [
+				"n|tbl|public.branch_settings",
+				"n|sch|public",
+				"n|col|public.branch_settings.priority_fee_minor"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|ck|public.reservations.reservations_priority_fee_minor_check",
+				"n|ck|public.reservations.reservations_priority_fee_minor_check",
+				"e|ck|public.reservations.reservations_priority_fee_minor_check",
+				"n|con|public.reservations.reservations_priority_fee_minor_check"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservations.priority_fee_minor"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|ck|public.reservations.reservations_priority_fee_status_amount_check",
+				"n|ck|public.reservations.reservations_priority_fee_status_amount_check",
+				"e|ck|public.reservations.reservations_priority_fee_status_amount_check",
+				"n|con|public.reservations.reservations_priority_fee_status_amount_check"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservations.priority_fee_status",
+				"n|col|public.reservations.priority_fee_minor"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "sales"],
+			"writes": [
+				"s|ck|public.sales.sales_priority_credit_minor_check",
+				"n|ck|public.sales.sales_priority_credit_minor_check",
+				"e|ck|public.sales.sales_priority_credit_minor_check",
+				"n|con|public.sales.sales_priority_credit_minor_check"
+			],
+			"reads": [
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.sales.priority_credit_minor"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "sales"],
+			"writes": [
+				"s|ck|public.sales.sales_priority_credit_lte_total_check",
+				"n|ck|public.sales.sales_priority_credit_lte_total_check",
+				"e|ck|public.sales.sales_priority_credit_lte_total_check",
+				"n|con|public.sales.sales_priority_credit_lte_total_check"
+			],
+			"reads": [
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.sales.priority_credit_minor",
+				"n|col|public.sales.total_minor"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_payments",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "priority_fee_status",
+				"values": [
+					"NONE",
+					"PENDING",
+					"PAID",
+					"REFUNDED",
+					"CREDITED",
+					"FORFEITED"
+				],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_payment_status",
+				"values": ["PENDING", "SUCCEEDED", "REFUNDED", "CREDITED", "FAILED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "priority_fee_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "20000",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "amount_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "provider",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "provider_reference",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "idempotency_key",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "status",
+				"type": "reservation_payment_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'PENDING'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "paid_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "refunded_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "credited_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "refund_reference",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "priority_fee_status",
+				"type": "priority_fee_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'NONE'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "priority_fee_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "priority_credit_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_reservation_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "reservation_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_reservation_id_reservations_id_fkey",
+				"nameExplicit": false,
+				"columns": ["reservation_id"],
+				"schemaTo": "public",
+				"tableTo": "reservations",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_provider_reference_key",
+				"nameExplicit": true,
+				"columns": ["provider", "provider_reference"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_idempotency_key_key",
+				"nameExplicit": false,
+				"columns": ["idempotency_key"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_priority_fee_minor_check",
+				"value": "\"priority_fee_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_payments",
+				"name": "reservation_payments_amount_minor_positive_check",
+				"value": "\"amount_minor\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_priority_fee_minor_check",
+				"value": "\"priority_fee_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_priority_fee_status_amount_check",
+				"value": "\"priority_fee_status\" <> 'NONE' OR \"priority_fee_minor\" = 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "sales_priority_credit_minor_check",
+				"value": "\"priority_credit_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "sales_priority_credit_lte_total_check",
+				"value": "\"priority_credit_minor\" <= \"total_minor\"",
+				"entityType": "checks"
+			}
+		}
+	]
+}

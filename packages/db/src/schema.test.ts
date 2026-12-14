@@ -39,6 +39,7 @@ import {
 	appointments,
 	reservationAllocations,
 	reservationItems,
+	reservationPayments,
 	reservationStatusHistory,
 	reservations,
 } from "./schema/reservations";
@@ -96,6 +97,7 @@ beforeEach(async () => {
 			"sale_status_history",
 			"sale_items",
 			"sales",
+			"reservation_payments",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",
@@ -142,6 +144,7 @@ afterAll(async () => {
 			"sale_status_history",
 			"sale_items",
 			"sales",
+			"reservation_payments",
 			"reservation_status_history",
 			"reservation_allocations",
 			"reservation_items",
@@ -732,6 +735,10 @@ describe("branch settings constraints", () => {
 				values: { closedWeekdays: [7] },
 				constraint: "branch_settings_closed_weekdays_check",
 			},
+			{
+				values: { priorityFeeMinor: -1 },
+				constraint: "branch_settings_priority_fee_minor_check",
+			},
 		];
 
 		for (const [index, testCase] of cases.entries()) {
@@ -965,6 +972,106 @@ describe("appointment and reservation constraints", () => {
 	});
 });
 
+describe("priority reservation constraints", () => {
+	test("rejects a negative fee and a NONE status carrying a fee", async () => {
+		const { reservation } = await createReservationFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.update(reservations)
+					.set({ priorityFeeStatus: "PENDING", priorityFeeMinor: -1 })
+					.where(eq(reservations.id, reservation.id)),
+			{ errno: "23514", constraint: "reservations_priority_fee_minor_check" },
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.update(reservations)
+					.set({ priorityFeeMinor: 100 })
+					.where(eq(reservations.id, reservation.id)),
+			{
+				errno: "23514",
+				constraint: "reservations_priority_fee_status_amount_check",
+			},
+		);
+	});
+
+	test("rejects a non-positive payment amount", async () => {
+		const { reservation } = await createReservationFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationPayments)
+					.values({
+						reservationId: reservation.id,
+						amountMinor: 0,
+						provider: "MOCK",
+						idempotencyKey: "PRIORITY:zero",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "reservation_payments_amount_minor_positive_check",
+			},
+		);
+	});
+
+	test("deduplicates idempotency keys and provider references but allows NULL references", async () => {
+		const { reservation } = await createReservationFixture();
+		const base = {
+			reservationId: reservation.id,
+			amountMinor: 20_000,
+			provider: "MOCK",
+		};
+		await db.insert(reservationPayments).values({
+			...base,
+			providerReference: "mock-ref-1",
+			idempotencyKey: "PRIORITY:one",
+		});
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationPayments)
+					.values({
+						...base,
+						providerReference: "mock-ref-2",
+						idempotencyKey: "PRIORITY:one",
+					})
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "reservation_payments_idempotency_key_key",
+			},
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationPayments)
+					.values({
+						...base,
+						providerReference: "mock-ref-1",
+						idempotencyKey: "PRIORITY:two",
+					})
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "reservation_payments_provider_reference_key",
+			},
+		);
+
+		// NULL provider references are not constrained by the unique index.
+		await db.insert(reservationPayments).values([
+			{ ...base, idempotencyKey: "PRIORITY:null-1" },
+			{ ...base, idempotencyKey: "PRIORITY:null-2" },
+		]);
+	});
+});
+
 describe("reservation item and allocation constraints", () => {
 	test("rejects a reservation item with zero quantity", async () => {
 		const { reservation, variant } = await createReservationFixture();
@@ -1118,6 +1225,27 @@ describe("sale constraints", () => {
 					})
 					.returning(),
 			{ errno: "23514", constraint: "sales_amount_paid_lte_total_check" },
+		);
+	});
+
+	test("rejects a priority credit above the sale total", async () => {
+		const { branch } = await createSaleFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						reference: "SALE-PRIORITY-OVER",
+						idempotencyKey: "sale-priority-over",
+						channel: "POS",
+						branchId: branch.id,
+						subtotalMinor: 1_000,
+						totalMinor: 1_000,
+						priorityCreditMinor: 1_001,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_priority_credit_lte_total_check" },
 		);
 	});
 

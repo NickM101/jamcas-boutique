@@ -94,6 +94,11 @@ export const sales = pgTable(
 			.default(0),
 		/** Redemption value of the requested points, in minor units. */
 		loyaltyValueMinor: money("loyalty_value_minor").default(0),
+		/**
+		 * Priority fitting fee credited toward this sale (PR-001). It is tender,
+		 * not a discount, and never earns loyalty points.
+		 */
+		priorityCreditMinor: money("priority_credit_minor").default(0),
 		discountReason: text("discount_reason"),
 		expiresAt: timestamp("expires_at", { withTimezone: true }),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -129,6 +134,14 @@ export const sales = pgTable(
 		check(
 			"sales_loyalty_value_lte_total_check",
 			sql`${table.loyaltyValueMinor} <= ${table.totalMinor}`,
+		),
+		check(
+			"sales_priority_credit_minor_check",
+			sql`${table.priorityCreditMinor} >= 0`,
+		),
+		check(
+			"sales_priority_credit_lte_total_check",
+			sql`${table.priorityCreditMinor} <= ${table.totalMinor}`,
 		),
 		index("sales_branch_status_created_idx").on(
 			table.branchId,

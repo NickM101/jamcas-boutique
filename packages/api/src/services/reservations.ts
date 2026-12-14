@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Database } from "@jamcas-boutique/db";
+import { user } from "@jamcas-boutique/db/schema/auth";
 import { branches, branchSettings } from "@jamcas-boutique/db/schema/branches";
 import {
 	products,
@@ -11,6 +12,7 @@ import {
 	appointments,
 	reservationAllocations,
 	reservationItems,
+	reservationPayments,
 	reservationStatusHistory,
 	reservations,
 } from "@jamcas-boutique/db/schema/reservations";
@@ -37,6 +39,7 @@ import {
 	type NotificationType,
 	notify,
 } from "./notifications";
+import { getPaymentProvider, type PaymentProvider } from "./payments";
 
 /**
  * Reservations and fitting appointments (FR-07, FR-08; R-001..R-006).
@@ -71,6 +74,11 @@ export type CreateReservationInput = {
 	notes?: string | null;
 	fullName?: string | null;
 	phone?: string | null;
+	/** Request the paid priority fitting slot (PR-001). */
+	priority?: boolean;
+	/** Payment provider override for tests; defaults to the configured one. */
+	provider?: PaymentProvider;
+	callbackUrl?: string;
 };
 
 export type AvailabilityInput = {
@@ -90,6 +98,8 @@ export type Availability = {
 	date: string;
 	timezone: string;
 	capacity: number;
+	/** Priority fitting fee in minor units; 0 means priority is not offered. */
+	priorityFeeMinor: number;
 	closed: boolean;
 	slots: AvailabilitySlot[];
 };
@@ -120,6 +130,33 @@ export type OverrideStatusInput = ReservationTransitionInput & {
 export type ExpireResult = {
 	expired: number;
 	skipped: number;
+};
+
+export type ConfirmPriorityPaymentInput = {
+	/** Reservation reference; also the provider payment reference. */
+	reference: string;
+	/** Optional provider reference echoed back by the client. */
+	providerReference?: string;
+	actorUserId?: string | null;
+	provider?: PaymentProvider;
+};
+
+export type ConfirmPriorityPaymentOutcome =
+	"CONFIRMED" | "ALREADY_CONFIRMED" | "PENDING" | "FAILED";
+
+export type ConfirmPriorityPaymentResult = {
+	reservation: typeof reservations.$inferSelect;
+	payment: typeof reservationPayments.$inferSelect | null;
+	outcome: ConfirmPriorityPaymentOutcome;
+};
+
+/** Payment instructions returned when a priority booking is created. */
+export type PriorityPaymentInstructions = {
+	amountMinor: number;
+	authorizationUrl: string | null;
+	provider: string;
+	providerReference: string | null;
+	reference: string;
 };
 
 /** One held stock line behind a reservation item, with its inventory identity. */
@@ -639,6 +676,7 @@ export async function getAvailability(
 		date: input.date,
 		timezone: settings.timezone,
 		capacity: settings.fittingCapacity,
+		priorityFeeMinor: settings.priorityFeeMinor,
 	};
 
 	if (settings.closedWeekdays.includes(weekdayOfDate(input.date))) {
@@ -748,9 +786,12 @@ export async function createReservation(
 		a.variantId.localeCompare(b.variantId),
 	);
 
+	const provider = input.provider ?? getPaymentProvider();
 	const created = await db.transaction(async (tx) => {
 		const settings = await loadBranchSettings(tx, input.branchId);
 		const slot = resolveSlot(settings, input.startAt);
+		const wantsPriority =
+			input.priority === true && settings.priorityFeeMinor > 0;
 
 		// Serialise capacity checks for this branch. The lock is released at
 		// commit/rollback, so the count below cannot race another booking.
@@ -770,7 +811,14 @@ export async function createReservation(
 				),
 			);
 
-		if ((capacityRow?.overlapping ?? 0) >= settings.fittingCapacity) {
+		// A priority booking may take the single extra fitting beyond normal
+		// capacity (PR-001). The advisory lock makes this check race-free, and
+		// the condition `overlapping > capacity` caps the total at capacity + 1.
+		const overlapping = capacityRow?.overlapping ?? 0;
+		const beyondCapacity = wantsPriority
+			? overlapping > settings.fittingCapacity
+			: overlapping >= settings.fittingCapacity;
+		if (beyondCapacity) {
 			throw new ServiceError(
 				"CONFLICT",
 				"No fitting capacity is left for this slot",
@@ -856,9 +904,12 @@ export async function createReservation(
 			throw new ServiceError("CONFLICT", "Appointment could not be created");
 		}
 
-		const status: ReservationStatus = settings.requiresReservationConfirmation
-			? "PENDING"
-			: "CONFIRMED";
+		// A priority booking stays PENDING until its fee is paid, regardless of
+		// the branch confirmation workflow (PR-001).
+		const status: ReservationStatus =
+			wantsPriority || settings.requiresReservationConfirmation
+				? "PENDING"
+				: "CONFIRMED";
 		// R-003: a hold lasts until appointment end + grace, but an unconfirmed
 		// (PENDING) reservation expires sooner: creation + pending_expiry_hours.
 		const holdExpiresAt = new Date(
@@ -884,10 +935,32 @@ export async function createReservation(
 				expiresAt,
 				notes: input.notes ?? null,
 				createdByUserId: input.customerUserId,
+				priorityFeeStatus: wantsPriority ? "PENDING" : "NONE",
+				priorityFeeMinor: wantsPriority ? settings.priorityFeeMinor : 0,
 			})
 			.returning();
 		if (!reservation) {
 			throw new ServiceError("CONFLICT", "Reservation could not be created");
+		}
+
+		let priorityPayment: typeof reservationPayments.$inferSelect | null = null;
+		if (wantsPriority) {
+			const [insertedPayment] = await tx
+				.insert(reservationPayments)
+				.values({
+					reservationId: reservation.id,
+					amountMinor: settings.priorityFeeMinor,
+					provider: provider.name,
+					idempotencyKey: `PRIORITY_FEE:${reservation.id}`,
+				})
+				.returning();
+			priorityPayment = insertedPayment ?? null;
+			if (!priorityPayment) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Priority payment could not be created",
+				);
+			}
 		}
 
 		const itemRows = await tx
@@ -954,15 +1027,59 @@ export async function createReservation(
 			appointment,
 			customerProfile: profile,
 			items: itemRows,
+			priorityPayment,
 		};
 	});
+
+	// The provider is called after the booking transaction commits, mirroring
+	// online checkout: a provider outage must not roll back a held slot. The
+	// reservation stays PENDING and expires if the fee is never paid.
+	let priorityInstructions: PriorityPaymentInstructions | null = null;
+	if (created.priorityPayment) {
+		const [account] = await db
+			.select({ email: user.email })
+			.from(user)
+			.where(eq(user.id, input.customerUserId));
+		try {
+			const initialization = await provider.initialize({
+				email: account?.email ?? "",
+				amountMinor: created.priorityPayment.amountMinor,
+				currency: "KES",
+				reference: created.reference,
+				callbackUrl: input.callbackUrl,
+			});
+			const [updatedPayment] = await db
+				.update(reservationPayments)
+				.set({ providerReference: initialization.providerReference })
+				.where(eq(reservationPayments.id, created.priorityPayment.id))
+				.returning();
+			priorityInstructions = {
+				amountMinor: created.priorityPayment.amountMinor,
+				authorizationUrl: initialization.authorizationUrl,
+				provider: provider.name,
+				providerReference:
+					updatedPayment?.providerReference ?? initialization.providerReference,
+				reference: created.reference,
+			};
+		} catch {
+			// Leave the payment PENDING without a provider reference; staff can
+			// retry the charge from the reference shown in the reservation.
+			priorityInstructions = {
+				amountMinor: created.priorityPayment.amountMinor,
+				authorizationUrl: null,
+				provider: provider.name,
+				providerReference: null,
+				reference: created.reference,
+			};
+		}
+	}
 
 	// Best effort (E-002): never fail a booked reservation over analytics.
 	await recordForProfileBestEffort(db, {
 		customerProfileId: created.customerProfile.id,
 		eventType: "RESERVATION_CREATED",
 	});
-	return created;
+	return { ...created, priorityInstructions };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1232,6 +1349,21 @@ export async function getReservationDetail(
 	};
 }
 
+/** Reservation detail looked up by its customer-facing reference. */
+export async function getReservationDetailByReference(
+	db: Database,
+	reference: string,
+) {
+	const [row] = await db
+		.select({ id: reservations.id })
+		.from(reservations)
+		.where(eq(reservations.reference, reference));
+	if (!row) {
+		throw new ServiceError("NOT_FOUND", "Reservation not found");
+	}
+	return await getReservationDetail(db, row.id);
+}
+
 /* ------------------------------------------------------------------ */
 /* Lifecycle                                                           */
 /* ------------------------------------------------------------------ */
@@ -1264,9 +1396,57 @@ export async function cancelReservation(
 
 		const released = await releaseAllocations(tx, reservation.id);
 
+		const now = new Date();
+		const [appointment] = await tx
+			.select()
+			.from(appointments)
+			.where(eq(appointments.id, reservation.appointmentId));
+		const [priorityPayment] = await tx
+			.select()
+			.from(reservationPayments)
+			.where(eq(reservationPayments.reservationId, reservation.id))
+			.orderBy(desc(reservationPayments.createdAt))
+			.limit(1)
+			.for("update");
+
+		let priorityFeeStatus = reservation.priorityFeeStatus;
+		let priorityFeeMinor = reservation.priorityFeeMinor;
+
+		if (reservation.priorityFeeStatus === "PAID" && priorityPayment) {
+			const refundable =
+				appointment !== undefined &&
+				appointment.startAt.getTime() - now.getTime() >= 24 * 3_600_000;
+			if (refundable) {
+				// Provider refunds are not automated; staff reconcile the
+				// placeholder reference against the provider dashboard.
+				await tx
+					.update(reservationPayments)
+					.set({
+						status: "REFUNDED",
+						refundedAt: now,
+						refundReference:
+							priorityPayment.refundReference ??
+							`REFUND-PENDING:${priorityPayment.id}`,
+					})
+					.where(eq(reservationPayments.id, priorityPayment.id));
+				priorityFeeStatus = "REFUNDED";
+			} else {
+				// Late cancellation: the fee is kept but stays creditable at the
+				// fitting sale, so the payment itself remains SUCCEEDED.
+				priorityFeeStatus = "FORFEITED";
+			}
+		} else if (reservation.priorityFeeStatus === "PENDING" && priorityPayment) {
+			await tx
+				.update(reservationPayments)
+				.set({ status: "FAILED" })
+				.where(eq(reservationPayments.id, priorityPayment.id));
+			priorityFeeStatus = "NONE";
+			priorityFeeMinor = 0;
+		}
+
 		await tx
 			.update(reservations)
-			.set({ status: "CANCELLED" })
+			.set({ status: "CANCELLED", priorityFeeStatus, priorityFeeMinor })
 			.where(eq(reservations.id, reservation.id));
 		await tx
 			.update(appointments)
@@ -1284,8 +1464,188 @@ export async function cancelReservation(
 		return {
 			...reservation,
 			status: "CANCELLED" as const,
+			priorityFeeStatus,
+			priorityFeeMinor,
 			released,
 			alreadyCancelled: false,
+		};
+	});
+}
+
+/**
+ * Confirm a priority fee payment and confirm the reservation exactly once
+ * (PR-002). The provider is verified before the transaction; the reservation
+ * and payment rows are then locked and re-checked, so a repeated callback
+ * returns ALREADY_CONFIRMED without appending history or moving stock.
+ */
+export async function confirmPriorityPayment(
+	db: Database,
+	input: ConfirmPriorityPaymentInput,
+): Promise<ConfirmPriorityPaymentResult> {
+	const [initial] = await db
+		.select()
+		.from(reservations)
+		.where(eq(reservations.reference, input.reference));
+	if (!initial) {
+		throw new ServiceError("NOT_FOUND", "Reservation not found");
+	}
+
+	const [initialPayment] = await db
+		.select()
+		.from(reservationPayments)
+		.where(eq(reservationPayments.reservationId, initial.id))
+		.orderBy(desc(reservationPayments.createdAt))
+		.limit(1);
+
+	if (initial.priorityFeeStatus === "PAID") {
+		return {
+			reservation: initial,
+			payment: initialPayment ?? null,
+			outcome: "ALREADY_CONFIRMED",
+		};
+	}
+	if (initial.priorityFeeStatus !== "PENDING" || !initialPayment) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Reservation has no pending priority fee",
+		);
+	}
+	if (
+		initialPayment.status !== "PENDING" &&
+		initialPayment.status !== "SUCCEEDED"
+	) {
+		throw new ServiceError(
+			"CONFLICT",
+			`Priority payment is already ${initialPayment.status}`,
+		);
+	}
+
+	if (
+		input.providerReference &&
+		initialPayment.providerReference &&
+		input.providerReference !== initialPayment.providerReference
+	) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Payment reference does not match this reservation",
+		);
+	}
+
+	const provider = input.provider ?? getPaymentProvider();
+	const verification = await provider.verify(input.reference);
+	if (verification.status === "FAILED") {
+		return {
+			reservation: initial,
+			payment: initialPayment,
+			outcome: "FAILED",
+		};
+	}
+	if (verification.status !== "SUCCEEDED") {
+		return {
+			reservation: initial,
+			payment: initialPayment,
+			outcome: "PENDING",
+		};
+	}
+	if (verification.amountMinor !== initialPayment.amountMinor) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Payment amount does not match the priority fee",
+		);
+	}
+
+	const providerReference =
+		input.providerReference ??
+		verification.providerReference ??
+		initialPayment.providerReference;
+
+	return await db.transaction(async (tx) => {
+		const [reservation] = await tx
+			.select()
+			.from(reservations)
+			.where(eq(reservations.id, initial.id))
+			.for("update");
+		if (!reservation) {
+			throw new ServiceError("NOT_FOUND", "Reservation not found");
+		}
+		const [payment] = await tx
+			.select()
+			.from(reservationPayments)
+			.where(eq(reservationPayments.id, initialPayment.id))
+			.for("update");
+		if (!payment) {
+			throw new ServiceError("NOT_FOUND", "Priority payment not found");
+		}
+
+		if (reservation.priorityFeeStatus === "PAID") {
+			return {
+				reservation,
+				payment,
+				outcome: "ALREADY_CONFIRMED" as const,
+			};
+		}
+		if (
+			reservation.priorityFeeStatus !== "PENDING" ||
+			payment.status !== "PENDING"
+		) {
+			throw new ServiceError(
+				"CONFLICT",
+				"Priority payment is no longer pending",
+			);
+		}
+		if (!ACTIVE_STATUSES.includes(reservation.status)) {
+			throw new ServiceError(
+				"CONFLICT",
+				`Cannot confirm a reservation in status ${reservation.status}`,
+			);
+		}
+
+		const now = new Date();
+		const [updatedPayment] = await tx
+			.update(reservationPayments)
+			.set({
+				status: "SUCCEEDED",
+				paidAt: now,
+				providerReference: providerReference ?? payment.providerReference,
+			})
+			.where(eq(reservationPayments.id, payment.id))
+			.returning();
+		const [updated] = await tx
+			.update(reservations)
+			.set({ status: "CONFIRMED", priorityFeeStatus: "PAID" })
+			.where(eq(reservations.id, reservation.id))
+			.returning();
+
+		await recordHistory(tx, {
+			reservationId: reservation.id,
+			fromStatus: reservation.status,
+			toStatus: "CONFIRMED",
+			actorUserId: input.actorUserId ?? null,
+			reason: "Priority fitting fee paid",
+		});
+
+		const customerUserId = await customerProfileUserId(
+			tx,
+			reservation.customerProfileId,
+		);
+		if (customerUserId) {
+			await notify(tx, [
+				{
+					recipientUserId: customerUserId,
+					type: "RESERVATION_CONFIRMED",
+					title: "Priority fitting confirmed",
+					body: `We received your priority fee for reservation ${reservation.reference}. Your fitting is confirmed.`,
+					entityType: "RESERVATION",
+					entityId: reservation.id,
+					dedupeKey: `PRIORITY_FEE_PAID:${reservation.id}`,
+				},
+			]);
+		}
+
+		return {
+			reservation: updated ?? reservation,
+			payment: updatedPayment ?? payment,
+			outcome: "CONFIRMED" as const,
 		};
 	});
 }
@@ -1506,9 +1866,28 @@ export async function expireReservations(
 			}
 
 			await releaseAllocations(tx, reservation.id);
+
+			// An unpaid priority hold expires like any other pending hold: the
+			// provider charge is abandoned and the extra slot becomes free.
+			let priorityFeeStatus = reservation.priorityFeeStatus;
+			let priorityFeeMinor = reservation.priorityFeeMinor;
+			if (reservation.priorityFeeStatus === "PENDING") {
+				await tx
+					.update(reservationPayments)
+					.set({ status: "FAILED" })
+					.where(
+						and(
+							eq(reservationPayments.reservationId, reservation.id),
+							eq(reservationPayments.status, "PENDING"),
+						),
+					);
+				priorityFeeStatus = "NONE";
+				priorityFeeMinor = 0;
+			}
+
 			await tx
 				.update(reservations)
-				.set({ status: "EXPIRED" })
+				.set({ status: "EXPIRED", priorityFeeStatus, priorityFeeMinor })
 				.where(eq(reservations.id, reservation.id));
 			await tx
 				.update(appointments)

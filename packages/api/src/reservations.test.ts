@@ -16,6 +16,7 @@ import {
 	appointments,
 	reservationAllocations,
 	reservationItems,
+	reservationPayments,
 	reservationStatusHistory,
 	reservations,
 } from "@jamcas-boutique/db/schema/reservations";
@@ -141,6 +142,7 @@ async function book(
 		quantity?: number;
 		fullName?: string;
 		phone?: string;
+		priority?: boolean;
 	} = {},
 ) {
 	const caller = createCaller(db, customer.session);
@@ -150,6 +152,7 @@ async function book(
 		items: [{ variantId: fixture.variant.id, quantity: input.quantity ?? 1 }],
 		fullName: input.fullName,
 		phone: input.phone,
+		priority: input.priority,
 	});
 }
 
@@ -732,6 +735,238 @@ describe("expiry", () => {
 		expect(result).toEqual({ expired: 1, skipped: 0 });
 		expect((await reservationRow(created.id)).status).toBe("EXPIRED");
 		expect(await reserved(fixture)).toBe(0);
+	});
+});
+
+describe("priority reservations", () => {
+	test("exposes the branch priority fee in availability", async () => {
+		const fixture = await branchFixture({
+			settings: { priorityFeeMinor: 5_000 },
+		});
+		const result = await createCaller(db).reservations.availability({
+			branchId: fixture.branch.id,
+			date: MONDAY,
+		});
+		expect(result.priorityFeeMinor).toBe(5_000);
+	});
+
+	test("takes the one extra fitting slot and stays PENDING until paid", async () => {
+		const fixture = await branchFixture({
+			stock: 10,
+			settings: { fittingCapacity: 2 },
+		});
+		const first = await book(fixture, await createCustomer(db));
+		const second = await book(fixture, await createCustomer(db));
+		expect(first.status).toBe("CONFIRMED");
+		expect(second.status).toBe("CONFIRMED");
+
+		// A normal booking is rejected once the two normal slots are taken.
+		await expect(book(fixture, await createCustomer(db))).rejects.toMatchObject(
+			{ code: "CONFLICT" },
+		);
+
+		const priority = await book(fixture, await createCustomer(db), {
+			priority: true,
+		});
+		expect(priority.status).toBe("PENDING");
+		expect(priority.priorityFeeStatus).toBe("PENDING");
+		expect(priority.priorityFeeMinor).toBe(20_000);
+		expect(priority.priorityInstructions).toMatchObject({
+			amountMinor: 20_000,
+			provider: "MOCK",
+			reference: priority.reference,
+			providerReference: `MOCK-${priority.reference}`,
+		});
+
+		const payment = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, priority.id)),
+		);
+		expect(payment.status).toBe("PENDING");
+		expect(payment.amountMinor).toBe(20_000);
+
+		// The extra slot is single: a second priority booking is rejected.
+		await expect(
+			book(fixture, await createCustomer(db), { priority: true }),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+		expect(await reserved(fixture)).toBe(3);
+	});
+
+	test("never exceeds capacity + 1 priority bookings under concurrency", async () => {
+		const fixture = await branchFixture({
+			stock: 20,
+			settings: { fittingCapacity: 2 },
+		});
+		const customers = await Promise.all(
+			Array.from({ length: 4 }, () => createCustomer(db)),
+		);
+
+		const results = await Promise.allSettled(
+			customers.map((customer) => book(fixture, customer, { priority: true })),
+		);
+
+		expect(
+			results.filter((result) => result.status === "fulfilled"),
+		).toHaveLength(3);
+		expect(
+			results.filter((result) => result.status === "rejected"),
+		).toHaveLength(1);
+		expect(await reserved(fixture)).toBe(3);
+		expect(await db.select().from(reservations)).toHaveLength(3);
+	});
+
+	test("confirms the payment and reservation exactly once", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const created = await book(fixture, customer, { priority: true });
+		const caller = createCaller(db, customer.session);
+
+		const confirmed = await caller.reservations.confirmPriorityPayment({
+			reference: created.reference,
+		});
+		expect(confirmed.outcome).toBe("CONFIRMED");
+		expect(confirmed.reservation).toMatchObject({
+			status: "CONFIRMED",
+			priorityFeeStatus: "PAID",
+		});
+		expect(confirmed.payment).toMatchObject({
+			status: "SUCCEEDED",
+			amountMinor: 20_000,
+		});
+		expect(confirmed.payment?.paidAt).not.toBeNull();
+
+		const again = await caller.reservations.confirmPriorityPayment({
+			reference: created.reference,
+		});
+		expect(again.outcome).toBe("ALREADY_CONFIRMED");
+		expect(await history(created.id)).toHaveLength(2);
+	});
+
+	test("expires an unpaid priority hold, releasing stock and the extra slot", async () => {
+		const fixture = await branchFixture({
+			stock: 5,
+			settings: { fittingCapacity: 2 },
+		});
+		await book(fixture, await createCustomer(db));
+		await book(fixture, await createCustomer(db));
+		const priority = await book(fixture, await createCustomer(db), {
+			priority: true,
+		});
+		expect(await reserved(fixture)).toBe(3);
+
+		await db
+			.update(reservations)
+			.set({ expiresAt: new Date(Date.now() - 60_000) })
+			.where(eq(reservations.id, priority.id));
+
+		expect(await expireReservations(db)).toEqual({ expired: 1, skipped: 0 });
+		const expired = await reservationRow(priority.id);
+		expect(expired.status).toBe("EXPIRED");
+		expect(expired.priorityFeeStatus).toBe("NONE");
+		expect(expired.priorityFeeMinor).toBe(0);
+		const payment = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, priority.id)),
+		);
+		expect(payment.status).toBe("FAILED");
+		expect(await reserved(fixture)).toBe(2);
+
+		// The extra slot is free again for another priority booking.
+		const replacement = await book(fixture, await createCustomer(db), {
+			priority: true,
+		});
+		expect(replacement.status).toBe("PENDING");
+	});
+
+	test("refunds a paid fee when cancelled at least 24 hours ahead", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const created = await book(fixture, customer, { priority: true });
+		const caller = createCaller(db, customer.session);
+		await caller.reservations.confirmPriorityPayment({
+			reference: created.reference,
+		});
+
+		const cancelled = await caller.reservations.cancel({
+			reservationId: created.id,
+		});
+		expect(cancelled.status).toBe("CANCELLED");
+		expect(cancelled.priorityFeeStatus).toBe("REFUNDED");
+		expect(await reserved(fixture)).toBe(0);
+
+		const payment = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, created.id)),
+		);
+		expect(payment.status).toBe("REFUNDED");
+		expect(payment.refundedAt).not.toBeNull();
+		expect(payment.refundReference).toBe(`REFUND-PENDING:${payment.id}`);
+	});
+
+	test("forfeits a paid fee when cancelled within 24 hours", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const created = await book(fixture, customer, { priority: true });
+		const caller = createCaller(db, customer.session);
+		await caller.reservations.confirmPriorityPayment({
+			reference: created.reference,
+		});
+
+		const soon = new Date(Date.now() + 3_600_000);
+		await db
+			.update(appointments)
+			.set({ startAt: soon, endAt: new Date(soon.getTime() + 2_700_000) })
+			.where(eq(appointments.id, created.appointment.id));
+
+		const cancelled = await caller.reservations.cancel({
+			reservationId: created.id,
+		});
+		expect(cancelled.priorityFeeStatus).toBe("FORFEITED");
+
+		const payment = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, created.id)),
+		);
+		// The money was kept, so the payment stays creditable at a later sale.
+		expect(payment.status).toBe("SUCCEEDED");
+	});
+
+	test("only the owning customer or branch staff may confirm, and the reference must match", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const other = await createCustomer(db);
+		const created = await book(fixture, customer, { priority: true });
+
+		await expect(
+			createCaller(db, other.session).reservations.confirmPriorityPayment({
+				reference: created.reference,
+			}),
+		).rejects.toThrow("permission");
+
+		await expect(
+			createCaller(db, customer.session).reservations.confirmPriorityPayment({
+				reference: created.reference,
+				providerReference: "WRONG-REF",
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+
+		const sales = await createStaff(db, {
+			role: "SALES",
+			branchId: fixture.branch.id,
+		});
+		const confirmed = await createCaller(
+			db,
+			sales.session,
+		).reservations.confirmPriorityPayment({ reference: created.reference });
+		expect(confirmed.outcome).toBe("CONFIRMED");
 	});
 });
 

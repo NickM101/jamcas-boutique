@@ -15,6 +15,7 @@ import {
 	appointments,
 	reservationAllocations,
 	reservationItems,
+	reservationPayments,
 	reservationStatusHistory,
 	reservations,
 } from "@jamcas-boutique/db/schema/reservations";
@@ -594,6 +595,9 @@ async function restorePosStock(
  * Convert a reservation into a sale (S-008): consume its held allocations
  * instead of releasing them, then mark the reservation COMPLETED. Callers
  * must run inside the sale transaction.
+ *
+ * A PAID priority fee is returned so the caller can apply it as tender once
+ * the sale total is known; the caller marks it CREDITED exactly once.
  */
 async function convertReservation(
 	tx: Transaction,
@@ -611,6 +615,23 @@ async function convertReservation(
 
 	if (!reservation) {
 		throw new ServiceError("NOT_FOUND", "Reservation not found");
+	}
+
+	let priorityPayment: typeof reservationPayments.$inferSelect | null = null;
+	if (reservation.priorityFeeStatus === "PAID") {
+		const [paidPriority] = await tx
+			.select()
+			.from(reservationPayments)
+			.where(
+				and(
+					eq(reservationPayments.reservationId, reservation.id),
+					eq(reservationPayments.status, "SUCCEEDED"),
+				),
+			)
+			.orderBy(desc(reservationPayments.createdAt))
+			.limit(1)
+			.for("update");
+		priorityPayment = paidPriority ?? null;
 	}
 
 	const [appointment] = await tx
@@ -727,6 +748,8 @@ async function convertReservation(
 		actorUserId: input.actorUserId,
 		reason: "Reservation converted to a sale",
 	});
+
+	return { priorityPayment };
 }
 
 /* ------------------------------------------------------------------ */
@@ -893,12 +916,14 @@ export async function createPosSale(
 		);
 		const lines = await loadLines(tx, sorted);
 
+		let priorityPayment: typeof reservationPayments.$inferSelect | null = null;
 		if (input.reservationId) {
-			await convertReservation(tx, {
+			const conversion = await convertReservation(tx, {
 				reservationId: input.reservationId,
 				branchId: input.branchId,
 				actorUserId: input.actorUserId,
 			});
+			priorityPayment = conversion.priorityPayment;
 		}
 
 		const inventoryRows = await lockInventoryRows(
@@ -939,11 +964,16 @@ export async function createPosSale(
 		}
 
 		const totalMinor = subtotalMinor - discountMinor;
+		// The priority fee is tender capped at the sale total; it never earns
+		// loyalty points and is applied at most once per reservation payment.
+		const priorityCreditMinor = priorityPayment
+			? Math.min(priorityPayment.amountMinor, totalMinor)
+			: 0;
 		const tenderedMinor = input.payments.reduce(
 			(sum, payment) => sum + payment.amountMinor,
 			0,
 		);
-		if (tenderedMinor > totalMinor) {
+		if (tenderedMinor + priorityCreditMinor > totalMinor) {
 			throw new ServiceError("BAD_REQUEST", "Payments exceed the sale total");
 		}
 
@@ -976,6 +1006,17 @@ export async function createPosSale(
 		}
 
 		const now = new Date();
+		if (priorityPayment) {
+			await tx
+				.update(reservationPayments)
+				.set({ status: "CREDITED", creditedAt: now })
+				.where(eq(reservationPayments.id, priorityPayment.id));
+			await tx
+				.update(reservations)
+				.set({ priorityFeeStatus: "CREDITED" })
+				.where(eq(reservations.id, priorityPayment.reservationId));
+		}
+
 		const [sale] = await tx
 			.insert(sales)
 			.values({
@@ -989,7 +1030,8 @@ export async function createPosSale(
 				subtotalMinor,
 				discountMinor,
 				totalMinor,
-				amountPaidMinor: tenderedMinor,
+				amountPaidMinor: tenderedMinor + priorityCreditMinor,
+				priorityCreditMinor,
 				discountReason: input.discountReason?.trim() ?? null,
 				notes: input.notes ?? null,
 			})
@@ -1054,7 +1096,7 @@ export async function createPosSale(
 			);
 		}
 
-		let amountPaidMinor = tenderedMinor;
+		let amountPaidMinor = tenderedMinor + priorityCreditMinor;
 		if (loyaltyPoints > 0 && customerProfileId) {
 			const loyaltyMinor = await redeemForSale(tx, {
 				saleId: sale.id,

@@ -14,7 +14,7 @@ import {
 import { user } from "./auth";
 import { branches } from "./branches";
 import { productVariants } from "./catalogue";
-import { primaryId, timestamps } from "./columns";
+import { money, primaryId, timestamps } from "./columns";
 import { customerProfiles } from "./customers";
 import { inventory } from "./inventory";
 
@@ -42,6 +42,28 @@ export const reservationItemStatus = pgEnum("reservation_item_status", [
 	"ALLOCATED",
 	"RELEASED",
 	"CONSUMED",
+]);
+
+/**
+ * Priority fitting fee lifecycle (PR-001): requested, paid, then refunded,
+ * credited to a purchase, or forfeited on a late cancellation.
+ */
+export const priorityFeeStatus = pgEnum("priority_fee_status", [
+	"NONE",
+	"PENDING",
+	"PAID",
+	"REFUNDED",
+	"CREDITED",
+	"FORFEITED",
+]);
+
+/** Provider payment lifecycle for a priority fee (PR-002). */
+export const reservationPaymentStatus = pgEnum("reservation_payment_status", [
+	"PENDING",
+	"SUCCEEDED",
+	"REFUNDED",
+	"CREDITED",
+	"FAILED",
 ]);
 
 /**
@@ -101,11 +123,65 @@ export const reservations = pgTable(
 		createdByUserId: text("created_by_user_id").references(() => user.id, {
 			onDelete: "set null",
 		}),
+		/** Paid priority fitting fee lifecycle (PR-001). */
+		priorityFeeStatus: priorityFeeStatus("priority_fee_status")
+			.notNull()
+			.default("NONE"),
+		priorityFeeMinor: money("priority_fee_minor").default(0),
 		...timestamps(),
 	},
 	(table) => [
 		index("reservations_status_expires_idx").on(table.status, table.expiresAt),
 		index("reservations_customer_profile_idx").on(table.customerProfileId),
+		check(
+			"reservations_priority_fee_minor_check",
+			sql`${table.priorityFeeMinor} >= 0`,
+		),
+		check(
+			"reservations_priority_fee_status_amount_check",
+			sql`${table.priorityFeeStatus} <> 'NONE' OR ${table.priorityFeeMinor} = 0`,
+		),
+	],
+);
+
+/**
+ * Provider payment for a reservation's priority fitting fee (PR-002).
+ *
+ * `idempotency_key` makes confirmation exactly once and the (provider,
+ * provider_reference) unique index stops one provider charge settling two
+ * reservations. NULL provider references (not yet initialized) are allowed.
+ */
+export const reservationPayments = pgTable(
+	"reservation_payments",
+	{
+		id: primaryId(),
+		reservationId: uuid("reservation_id")
+			.notNull()
+			.references(() => reservations.id, { onDelete: "restrict" }),
+		amountMinor: money("amount_minor"),
+		provider: text("provider").notNull(),
+		providerReference: text("provider_reference"),
+		idempotencyKey: text("idempotency_key").notNull().unique(),
+		status: reservationPaymentStatus("status").notNull().default("PENDING"),
+		paidAt: timestamp("paid_at", { withTimezone: true }),
+		refundedAt: timestamp("refunded_at", { withTimezone: true }),
+		creditedAt: timestamp("credited_at", { withTimezone: true }),
+		/** Manual reconciliation reference; provider refunds are not automated. */
+		refundReference: text("refund_reference"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		unique("reservation_payments_provider_reference_key").on(
+			table.provider,
+			table.providerReference,
+		),
+		check(
+			"reservation_payments_amount_minor_positive_check",
+			sql`${table.amountMinor} > 0`,
+		),
+		index("reservation_payments_reservation_idx").on(table.reservationId),
 	],
 );
 
@@ -210,6 +286,7 @@ export const reservationsRelations = defineRelationsPart(
 		reservationItems,
 		reservationAllocations,
 		reservationStatusHistory,
+		reservationPayments,
 		branches,
 		customerProfiles,
 		productVariants,
@@ -251,6 +328,16 @@ export const reservationsRelations = defineRelationsPart(
 			statusHistory: r.many.reservationStatusHistory({
 				from: r.reservations.id,
 				to: r.reservationStatusHistory.reservationId,
+			}),
+			payments: r.many.reservationPayments({
+				from: r.reservations.id,
+				to: r.reservationPayments.reservationId,
+			}),
+		},
+		reservationPayments: {
+			reservation: r.one.reservations({
+				from: r.reservationPayments.reservationId,
+				to: r.reservations.id,
 			}),
 		},
 		reservationItems: {

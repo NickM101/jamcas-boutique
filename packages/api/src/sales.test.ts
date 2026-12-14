@@ -11,10 +11,15 @@ import {
 	inventory,
 	stockMovements,
 } from "@jamcas-boutique/db/schema/inventory";
+import {
+	loyaltyAccounts,
+	loyaltyRules,
+} from "@jamcas-boutique/db/schema/loyalty";
 import { notifications } from "@jamcas-boutique/db/schema/notifications";
 import {
 	reservationAllocations,
 	reservationItems,
+	reservationPayments,
 	reservations,
 } from "@jamcas-boutique/db/schema/reservations";
 import {
@@ -27,7 +32,10 @@ import {
 	handlePaystackWebhook,
 	MockPaymentProvider,
 } from "./services/payments";
-import { createReservation } from "./services/reservations";
+import {
+	confirmPriorityPayment,
+	createReservation,
+} from "./services/reservations";
 import {
 	addPosPayment,
 	cancelSale,
@@ -819,6 +827,157 @@ describe("reservation conversion", () => {
 		expect(allocations.every((allocation) => allocation.releasedAt)).toBe(true);
 
 		expect(await saleMovements(sale.id)).toHaveLength(1);
+	});
+
+	test("credits a paid priority fee at the fitting sale exactly once", async () => {
+		const fixture = await branchFixture({ stock: 5 });
+		const customer = await createCustomer(db);
+		const reservation = await createReservation(db, {
+			customerUserId: customer.userId,
+			branchId: fixture.branch.id,
+			startAt: RESERVATION_START,
+			items: [{ variantId: fixture.variant.id, quantity: 1 }],
+			priority: true,
+		});
+		await confirmPriorityPayment(db, { reference: reservation.reference });
+
+		const profile = one(
+			await db
+				.select()
+				.from(customerProfiles)
+				.where(eq(customerProfiles.userId, customer.userId)),
+		);
+		const input = posInput(fixture, {
+			items: [{ variantId: fixture.variant.id, quantity: 1 }],
+			payments: [{ method: "CASH", amountMinor: 80_000 }],
+			reservationId: reservation.id,
+			customerProfileId: profile.id,
+		});
+
+		// The fee is tender: cash may only cover the total minus the credit.
+		await expect(
+			createPosSale(db, {
+				...input,
+				idempotencyKey: `over-${randomUUID()}`,
+				payments: [{ method: "CASH", amountMinor: 100_000 }],
+			}),
+		).rejects.toThrow("Payments exceed the sale total");
+
+		const sale = await createPosSale(db, input);
+		expect(sale.status).toBe("COMPLETED");
+		expect(sale.totalMinor).toBe(100_000);
+		expect(sale.priorityCreditMinor).toBe(20_000);
+		expect(sale.amountPaidMinor).toBe(100_000);
+		expect(sale.balanceDueMinor).toBe(0);
+		expect(sale.payments).toHaveLength(1);
+
+		const priorityPayment = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, reservation.id)),
+		);
+		expect(priorityPayment.status).toBe("CREDITED");
+		expect(priorityPayment.creditedAt).not.toBeNull();
+		const converted = one(
+			await db
+				.select()
+				.from(reservations)
+				.where(eq(reservations.id, reservation.id)),
+		);
+		expect(converted.priorityFeeStatus).toBe("CREDITED");
+
+		// Retrying the same request returns the stored sale without a second
+		// credit or a second reservation payment.
+		const retry = await createPosSale(db, input);
+		expect(retry.id).toBe(sale.id);
+		expect(retry.priorityCreditMinor).toBe(20_000);
+		const afterRetry = one(
+			await db
+				.select()
+				.from(reservationPayments)
+				.where(eq(reservationPayments.reservationId, reservation.id)),
+		);
+		expect(afterRetry.status).toBe("CREDITED");
+	});
+
+	test("caps the priority credit at the sale total", async () => {
+		const fixture = await branchFixture({ priceOverrideMinor: 10_000 });
+		const customer = await createCustomer(db);
+		const reservation = await createReservation(db, {
+			customerUserId: customer.userId,
+			branchId: fixture.branch.id,
+			startAt: RESERVATION_START,
+			items: [{ variantId: fixture.variant.id, quantity: 1 }],
+			priority: true,
+		});
+		await confirmPriorityPayment(db, { reference: reservation.reference });
+		const profile = one(
+			await db
+				.select()
+				.from(customerProfiles)
+				.where(eq(customerProfiles.userId, customer.userId)),
+		);
+
+		const sale = await createPosSale(
+			db,
+			posInput(fixture, {
+				items: [{ variantId: fixture.variant.id, quantity: 1 }],
+				payments: [],
+				reservationId: reservation.id,
+				customerProfileId: profile.id,
+			}),
+		);
+
+		expect(sale.totalMinor).toBe(10_000);
+		expect(sale.priorityCreditMinor).toBe(10_000);
+		expect(sale.amountPaidMinor).toBe(10_000);
+		expect(sale.status).toBe("COMPLETED");
+	});
+
+	test("does not earn loyalty points on the priority credit", async () => {
+		const fixture = await branchFixture();
+		await db.insert(loyaltyRules).values({
+			effectiveFrom: new Date("2020-01-01T00:00:00Z"),
+			earnRatePointsPerHundred: 1,
+			redeemValueMinorPerPoint: 100,
+		});
+		const customer = await createCustomer(db);
+		const reservation = await createReservation(db, {
+			customerUserId: customer.userId,
+			branchId: fixture.branch.id,
+			startAt: RESERVATION_START,
+			items: [{ variantId: fixture.variant.id, quantity: 1 }],
+			priority: true,
+		});
+		await confirmPriorityPayment(db, { reference: reservation.reference });
+		const profile = one(
+			await db
+				.select()
+				.from(customerProfiles)
+				.where(eq(customerProfiles.userId, customer.userId)),
+		);
+
+		const sale = await createPosSale(
+			db,
+			posInput(fixture, {
+				items: [{ variantId: fixture.variant.id, quantity: 1 }],
+				payments: [{ method: "CASH", amountMinor: 80_000 }],
+				reservationId: reservation.id,
+				customerProfileId: profile.id,
+			}),
+		);
+		expect(sale.status).toBe("COMPLETED");
+
+		const account = one(
+			await db
+				.select()
+				.from(loyaltyAccounts)
+				.where(eq(loyaltyAccounts.customerProfileId, profile.id)),
+		);
+		// KES 800 eligible (total 1000 minus the KES 200 credit) = 8 points,
+		// not 10.
+		expect(account.pointsBalance).toBe(8);
 	});
 });
 

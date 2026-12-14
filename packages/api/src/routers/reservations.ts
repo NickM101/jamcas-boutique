@@ -58,6 +58,15 @@ const createReservationInput = z.object({
 	notes: z.string().trim().max(500).optional(),
 	fullName: z.string().trim().max(200).optional(),
 	phone: z.string().trim().max(30).optional(),
+	/** Request the paid priority fitting slot (PR-001). */
+	priority: z.boolean().optional(),
+});
+
+const confirmPriorityPaymentInput = z.object({
+	/** Reservation reference shown to the customer. */
+	reference: z.string().trim().min(1).max(100),
+	/** Optional provider reference echoed back by the payment client. */
+	providerReference: z.string().trim().min(1).max(200).optional(),
 });
 
 const availabilityInput = z.object({
@@ -127,6 +136,34 @@ export const reservationsRouter = router({
 				}),
 			),
 		),
+
+	/**
+	 * Confirm the priority fitting fee after the provider charge. The owning
+	 * customer or staff at the reservation's branch may confirm, and the
+	 * optional provider reference must match the stored payment.
+	 */
+	confirmPriorityPayment: authedProcedure
+		.input(confirmPriorityPaymentInput)
+		.mutation(async ({ ctx, input }) => {
+			const detail = await runService(() =>
+				reservations.getReservationDetailByReference(ctx.db, input.reference),
+			);
+			const isOwner = detail.customerProfile.userId === ctx.session.user.id;
+			if (!isOwner) {
+				await requireRole(
+					ctx.db,
+					ctx.session,
+					RESERVATION_READ_ROLES,
+					detail.branch.id,
+				);
+			}
+			return runService(() =>
+				reservations.confirmPriorityPayment(ctx.db, {
+					...input,
+					actorUserId: ctx.session.user.id,
+				}),
+			);
+		}),
 
 	/** The signed-in customer's own reservations. */
 	mine: authedProcedure
