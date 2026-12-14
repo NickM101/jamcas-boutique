@@ -11,6 +11,7 @@ import {
 	categories,
 	occasions,
 	productImages,
+	productOccasions,
 	products,
 	productVariants,
 } from "./schema/catalogue";
@@ -433,6 +434,9 @@ describe("seed", () => {
 			variants: one(await db.select({ value: count() }).from(productVariants))
 				.value,
 			inventory: one(await db.select({ value: count() }).from(inventory)).value,
+			productOccasions: one(
+				await db.select({ value: count() }).from(productOccasions),
+			).value,
 		});
 
 		await seed(db);
@@ -448,6 +452,7 @@ describe("seed", () => {
 			products: 6,
 			variants: 12,
 			inventory: 24,
+			productOccasions: 13,
 		});
 		expect(second).toEqual(first);
 	});

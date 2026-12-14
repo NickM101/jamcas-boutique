@@ -6,6 +6,7 @@ import { branches } from "./schema/branches";
 import {
 	categories,
 	occasions,
+	productOccasions,
 	products,
 	productVariants,
 } from "./schema/catalogue";
@@ -173,6 +174,16 @@ const productSeed = [
 	},
 ] as const;
 
+/** Product -> occasion links, so occasion browsing has real results in dev. */
+const productOccasionSeed: Record<string, readonly string[]> = {
+	"JB-DR-001": ["wedding", "church", "date-night"],
+	"JB-DR-002": ["casual", "church"],
+	"JB-TP-001": ["office", "church"],
+	"JB-BT-001": ["office", "casual"],
+	"JB-AC-001": ["wedding", "date-night"],
+	"JB-AC-002": ["church", "wedding"],
+};
+
 export async function seed(db: Database) {
 	await db.transaction(async (tx) => {
 		const branchIds = branchSeed.map((_, index) => seedId(1, index));
@@ -216,6 +227,10 @@ export async function seed(db: Database) {
 					set: { name: occasion.name, slug: occasion.slug },
 				});
 		}
+
+		const occasionIds = new Map<string, string>(
+			occasionSeed.map((occasion, index) => [occasion.slug, seedId(3, index)]),
+		);
 
 		let variantIndex = 0;
 		for (const [productIndex, product] of productSeed.entries()) {
@@ -293,6 +308,20 @@ export async function seed(db: Database) {
 				}
 				variantIndex += 1;
 			}
+
+			for (const occasionSlug of productOccasionSeed[product.styleNumber] ??
+				[]) {
+				const occasionId = occasionIds.get(occasionSlug);
+				if (!occasionId) {
+					throw new Error(
+						`Seed occasion "${occasionSlug}" is missing for ${product.styleNumber}`,
+					);
+				}
+				await tx
+					.insert(productOccasions)
+					.values({ productId, occasionId })
+					.onConflictDoNothing();
+			}
 		}
 	});
 }
@@ -302,7 +331,7 @@ if (import.meta.main) {
 	try {
 		await seed(db);
 		console.log(
-			"Seed complete: 2 branches, 5 categories, 5 occasions, 6 products, 12 variants, 24 inventory rows.",
+			"Seed complete: 2 branches, 5 categories, 5 occasions, 6 products, 12 variants, 24 inventory rows, 13 product-occasion links.",
 		);
 	} finally {
 		await db.$client.close();

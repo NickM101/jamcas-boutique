@@ -21,8 +21,8 @@ test("occasion filter narrows the listing and can be cleared", async ({
 	await page.getByRole("button", { name: "Wedding" }).click();
 
 	await expect(page).toHaveURL(/occasion=wedding/);
-	// The seeded catalogue has no occasion links yet, so this may narrow to
-	// zero; the assertion only requires that fewer pieces match.
+	// Seeded wedding pieces exist, and the filter still narrows the full list.
+	await expect(cards.first()).toBeVisible();
 	await expect(cards).not.toHaveCount(allProducts);
 
 	await page.getByRole("button", { name: "All occasions" }).click();
