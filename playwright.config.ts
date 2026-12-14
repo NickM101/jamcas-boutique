@@ -27,6 +27,9 @@ import { defineConfig, devices } from "@playwright/test";
 //   customer and open a staff context, complete sales and refunds on the
 //   shared customer account, so they run after admin and before
 //   notifications.
+// - units: the serialized unit lifecycle spec (receipt, POS sale, return,
+//   transfer). It signs in as staff, works on a fresh per-run product and
+//   runs serially because each step consumes the previous step's unit/sale.
 // - priority: the paid priority fitting specs. They book and pay as the
 //   customer, open staff contexts to inspect and convert the fee, and hold
 //   reservation stock, so they run after every project that shares those
@@ -65,6 +68,7 @@ export default defineConfig({
 				"**/measurements-recs.spec.ts",
 				"**/admin.spec.ts",
 				"**/returns.spec.ts",
+				"**/units.spec.ts",
 				"**/priority-reservations.spec.ts",
 				"**/notifications.spec.ts",
 				"**/pwa.spec.ts",
@@ -141,6 +145,20 @@ export default defineConfig({
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: "e2e/.auth/customer.json",
+			},
+		},
+		{
+			// Serialized garment lifecycle: admin receipt -> POS sale -> return
+			// -> transfer. It signs in as staff only and works on a fresh
+			// product per run, but each test consumes the previous one's sale
+			// and unit, so the file runs serially.
+			name: "units",
+			testMatch: "**/units.spec.ts",
+			dependencies: ["setup"],
+			fullyParallel: false,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/staff.json",
 			},
 		},
 		{
