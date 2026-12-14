@@ -63,7 +63,13 @@ DATABASE_URL=postgresql://<your-user>@localhost:5433/jamcas_boutique
 3. Apply the schema to your database:
 
 ```bash
-bun run db:push
+bun run db:migrate
+```
+
+4. Load the deterministic development catalogue and inventory:
+
+```bash
+bun run db:seed
 ```
 
 Then, run the development server:
@@ -142,6 +148,30 @@ bun run deploy:api                   # fly deploy
 
 For more details, see the guide on [Deploying to Vercel](https://www.better-t-stack.dev/docs/guides/vercel).
 
+## Testing
+
+- `bun run test` runs every package suite through Turborepo: unit/component tests
+  (Vitest + Testing Library in `apps/web`), database constraint tests, API
+  authorization and transaction tests, and media tests. The database-backed
+  suites need a reachable PostgreSQL `DATABASE_URL` with migrations applied;
+  they run serialized because they share and truncate the same database.
+- `bun run test:e2e` runs Playwright against the real stack (API on 3000, web on
+  3001). Install browsers once with `bunx playwright install chromium`, apply
+  migrations, and seed the database first.
+- CI starts a PostgreSQL service, applies migrations, then runs lint, typecheck,
+  tests, `db:check` and the build.
+
+## Current Slice
+
+The catalogue + inventory slice is implemented end to end:
+
+- Storefront catalogue at `/`, `/products/[styleNumber]`, `/occasions`.
+- Staff inventory and transfers at `/staff/inventory` and `/staff/transfers`,
+  guarded by Better Auth sessions and `user_roles` (OWNER, MANAGER, SALES,
+  INVENTORY; non-owner roles are branch-scoped).
+- Public catalogue reads and branch-scoped staff mutations over tRPC, backed by
+  transactional inventory and transfer services.
+
 ## Git Hooks and Formatting
 
 - Run checks: `bun run check`
@@ -173,6 +203,10 @@ jamcas-boutique/
 - `bun run db:push`: Push schema changes to database
 - `bun run db:generate`: Generate database client/types
 - `bun run db:migrate`: Run database migrations
+- `bun run db:seed`: Load deterministic development catalogue and inventory data (from `packages/db`)
+- `bun run db:check`: Fail if the Drizzle schema has changes without a committed migration
+- `bun run test`: Run all package test suites
+- `bun run test:e2e`: Run the Playwright end-to-end suite
 - `bun run db:studio`: Open database studio UI
 - `bun run check`: Run Biome formatting and linting
 - `bun run deploy:setup`: Link this repo to a Vercel project (first-time setup)

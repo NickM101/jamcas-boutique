@@ -41,6 +41,7 @@
 		"db:studio": "turbo run db:studio -F @jamcas-boutique/db --",
 		"db:generate": "turbo run db:generate -F @jamcas-boutique/db --",
 		"db:migrate": "turbo run db:migrate -F @jamcas-boutique/db --",
+		"db:seed": "turbo run db:seed -F @jamcas-boutique/db",
 		"db:check": "bash scripts/db-check.sh",
 		"deploy:setup": "bunx vercel link",
 		"dev:vercel": "bunx vercel dev -L",
