@@ -1,0 +1,226 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "57f38f7c-1f62-44f3-84c1-0746b43cbe21",
+	"prevIds": ["77f8f0a2-eeed-4f0e-8f3d-bc12719254e4"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"loyalty_accounts",
+				"points_held"
+			],
+			"writes": [
+				"s|col|public.loyalty_accounts.points_held",
+				"n|col|public.loyalty_accounts.points_held",
+				"e|col|public.loyalty_accounts.points_held"
+			],
+			"reads": ["n|tbl|public.loyalty_accounts", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"sales",
+				"loyalty_points_requested"
+			],
+			"writes": [
+				"s|col|public.sales.loyalty_points_requested",
+				"n|col|public.sales.loyalty_points_requested",
+				"e|col|public.sales.loyalty_points_requested"
+			],
+			"reads": ["n|tbl|public.sales", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": ["column", "public", "sales", "loyalty_value_minor"],
+			"writes": [
+				"s|col|public.sales.loyalty_value_minor",
+				"n|col|public.sales.loyalty_value_minor",
+				"e|col|public.sales.loyalty_value_minor"
+			],
+			"reads": ["n|tbl|public.sales", "n|sch|public"]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "loyalty_accounts"],
+			"writes": [
+				"s|ck|public.loyalty_accounts.loyalty_accounts_points_held_check",
+				"n|ck|public.loyalty_accounts.loyalty_accounts_points_held_check",
+				"e|ck|public.loyalty_accounts.loyalty_accounts_points_held_check",
+				"n|con|public.loyalty_accounts.loyalty_accounts_points_held_check"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_accounts",
+				"n|sch|public",
+				"n|col|public.loyalty_accounts.points_held"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "loyalty_accounts"],
+			"writes": [
+				"s|ck|public.loyalty_accounts.loyalty_accounts_points_held_lte_balance_check",
+				"n|ck|public.loyalty_accounts.loyalty_accounts_points_held_lte_balance_check",
+				"e|ck|public.loyalty_accounts.loyalty_accounts_points_held_lte_balance_check",
+				"n|con|public.loyalty_accounts.loyalty_accounts_points_held_lte_balance_check"
+			],
+			"reads": [
+				"n|tbl|public.loyalty_accounts",
+				"n|sch|public",
+				"n|col|public.loyalty_accounts.points_held",
+				"n|col|public.loyalty_accounts.points_balance"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "sales"],
+			"writes": [
+				"s|ck|public.sales.sales_loyalty_points_requested_check",
+				"n|ck|public.sales.sales_loyalty_points_requested_check",
+				"e|ck|public.sales.sales_loyalty_points_requested_check",
+				"n|con|public.sales.sales_loyalty_points_requested_check"
+			],
+			"reads": [
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.sales.loyalty_points_requested"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "sales"],
+			"writes": [
+				"s|ck|public.sales.sales_loyalty_value_minor_check",
+				"n|ck|public.sales.sales_loyalty_value_minor_check",
+				"e|ck|public.sales.sales_loyalty_value_minor_check",
+				"n|con|public.sales.sales_loyalty_value_minor_check"
+			],
+			"reads": [
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.sales.loyalty_value_minor"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "sales"],
+			"writes": [
+				"s|ck|public.sales.sales_loyalty_value_lte_total_check",
+				"n|ck|public.sales.sales_loyalty_value_lte_total_check",
+				"e|ck|public.sales.sales_loyalty_value_lte_total_check",
+				"n|con|public.sales.sales_loyalty_value_lte_total_check"
+			],
+			"reads": [
+				"n|tbl|public.sales",
+				"n|sch|public",
+				"n|col|public.sales.loyalty_value_minor",
+				"n|col|public.sales.total_minor"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "points_held",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "loyalty_points_requested",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "loyalty_value_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_points_held_check",
+				"value": "\"points_held\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "loyalty_accounts",
+				"name": "loyalty_accounts_points_held_lte_balance_check",
+				"value": "\"points_held\" <= \"points_balance\"",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "sales_loyalty_points_requested_check",
+				"value": "\"loyalty_points_requested\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "sales_loyalty_value_minor_check",
+				"value": "\"loyalty_value_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sales",
+				"name": "sales_loyalty_value_lte_total_check",
+				"value": "\"loyalty_value_minor\" <= \"total_minor\"",
+				"entityType": "checks"
+			}
+		}
+	]
+}

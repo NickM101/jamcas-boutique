@@ -26,10 +26,12 @@ import {
 import { MockPaymentProvider } from "./services/payments";
 import {
 	addPosPayment,
+	cancelSale,
 	completeSale,
 	confirmOnlinePayment,
 	createOnlineCheckout,
 	createPosSale,
+	expireOnlineSales,
 } from "./services/sales";
 import {
 	createBranch,
@@ -170,6 +172,20 @@ function posInput(
 		payments: [{ method: "CASH", amountMinor: 100_000 }],
 		customerProfileId: f.profile.id,
 		actorUserId: f.staff.userId,
+		...overrides,
+	};
+}
+
+function onlineInput(
+	f: Fixture,
+	provider: MockPaymentProvider,
+	overrides: Partial<Parameters<typeof createOnlineCheckout>[1]> = {},
+): Parameters<typeof createOnlineCheckout>[1] {
+	return {
+		customerUserId: f.customer.userId,
+		branchId: f.branch.id,
+		items: [{ variantId: f.variant.id, quantity: 1 }],
+		provider,
 		...overrides,
 	};
 }
@@ -481,6 +497,285 @@ describe("redemption", () => {
 		expect(
 			(await ledger(f.profile.id)).filter((entry) => entry.type === "REDEEM"),
 		).toHaveLength(1);
+	});
+});
+
+describe("online redemption", () => {
+	test("reserves points and charges the provider only the non-loyalty amount", async () => {
+		const f = await fixture({ points: 500 });
+		const provider = new MockPaymentProvider();
+
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		expect(checkout.sale.status).toBe("PENDING_PAYMENT");
+		expect(checkout.sale.loyaltyPointsRequested).toBe(100);
+		expect(checkout.sale.loyaltyValueMinor).toBe(10_000);
+		// The sale total and balance due stay the full merchandise total.
+		expect(checkout.sale.totalMinor).toBe(100_000);
+		expect(checkout.sale.balanceDueMinor).toBe(100_000);
+
+		const initialized = await provider.verify(checkout.reference);
+		expect(initialized.amountMinor).toBe(90_000);
+
+		const account = await accountRow(f.profile.id);
+		expect(account.pointsHeld).toBe(100);
+		expect(account.pointsBalance).toBe(500);
+	});
+
+	test("a second checkout cannot spend held points", async () => {
+		const f = await fixture({ points: 150 });
+		const provider = new MockPaymentProvider();
+		await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		await expect(
+			createOnlineCheckout(
+				db,
+				onlineInput(f, provider, { loyaltyPoints: 100 }),
+			),
+		).rejects.toThrow("Not enough points");
+
+		// POS redemption also sees only the unheld balance.
+		await expect(
+			createPosSale(
+				db,
+				posInput(f, {
+					payments: [{ method: "CASH", amountMinor: 90_000 }],
+					loyaltyPoints: 100,
+				}),
+			),
+		).rejects.toThrow("Not enough points");
+
+		const account = await accountRow(f.profile.id);
+		expect(account.pointsHeld).toBe(100);
+		expect(account.pointsBalance).toBe(150);
+	});
+
+	test("confirmation commits the hold, records the LOYALTY tender and earns on the reduced amount", async () => {
+		const f = await fixture({ points: 200 });
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		const confirmed = await confirmOnlinePayment(db, {
+			reference: checkout.reference,
+			provider,
+			eventId: "evt-loyalty-commit",
+		});
+		expect(confirmed.outcome).toBe("CONFIRMED");
+		expect(confirmed.sale.status).toBe("PAID");
+		expect(confirmed.sale.amountPaidMinor).toBe(100_000);
+		expect(confirmed.sale.balanceDueMinor).toBe(0);
+
+		const paymentRows = await db
+			.select()
+			.from(payments)
+			.where(eq(payments.saleId, checkout.sale.id));
+		const loyaltyPayment = paymentRows.find((row) => row.method === "LOYALTY");
+		expect(loyaltyPayment?.status).toBe("SUCCEEDED");
+		expect(loyaltyPayment?.provider).toBe("LOYALTY");
+		expect(loyaltyPayment?.amountMinor).toBe(10_000);
+		expect(loyaltyPayment?.idempotencyKey).toBe(`${checkout.sale.id}:loyalty`);
+		const providerPayment = paymentRows.find((row) => row.provider === "MOCK");
+		expect(providerPayment?.amountMinor).toBe(90_000);
+
+		const entries = await ledger(f.profile.id);
+		const redeemed = entries.find((entry) => entry.type === "REDEEM");
+		expect(redeemed?.pointsDelta).toBe(-100);
+		expect(redeemed?.balanceAfter).toBe(100);
+		expect(redeemed?.idempotencyKey).toBe(`REDEEM:${checkout.sale.id}`);
+		const earned = entries.find((entry) => entry.type === "EARN");
+		// 200 opening - 100 redeemed, then 9 earned on KES 900.
+		expect(earned?.pointsDelta).toBe(9);
+
+		const account = await accountRow(f.profile.id);
+		expect(account.pointsHeld).toBe(0);
+		expect(account.pointsBalance).toBe(109);
+	});
+
+	test("expiry releases the hold exactly once", async () => {
+		const f = await fixture({ points: 100 });
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		const first = await expireOnlineSales(db, {
+			now: new Date(Date.now() + 31 * 60_000),
+		});
+		expect(first.expired).toBe(1);
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+		expect((await accountRow(f.profile.id)).pointsBalance).toBe(100);
+
+		const second = await expireOnlineSales(db, {
+			now: new Date(Date.now() + 31 * 60_000),
+		});
+		expect(second.expired).toBe(0);
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+
+		const late = await confirmOnlinePayment(db, {
+			reference: checkout.reference,
+			provider,
+		});
+		expect(late.outcome).toBe("IGNORED");
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+	});
+
+	test("cancellation releases the hold exactly once", async () => {
+		const f = await fixture({ points: 100 });
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		await cancelSale(db, {
+			saleId: checkout.sale.id,
+			actorUserId: f.customer.userId,
+		});
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+
+		const second = await cancelSale(db, {
+			saleId: checkout.sale.id,
+			actorUserId: f.customer.userId,
+		});
+		expect(second.alreadyCancelled).toBe(true);
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+		expect((await accountRow(f.profile.id)).pointsBalance).toBe(100);
+	});
+
+	test("a failed or mismatched payment leaves the hold until expiry", async () => {
+		const f = await fixture({ points: 100 });
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		provider.setStatus(checkout.reference, "FAILED");
+		const failed = await confirmOnlinePayment(db, {
+			reference: checkout.reference,
+			provider,
+		});
+		expect(failed.outcome).toBe("FAILED");
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(100);
+
+		provider.setStatus(checkout.reference, "SUCCEEDED");
+		provider.setAmount(checkout.reference, 100_000);
+		await expect(
+			confirmOnlinePayment(db, { reference: checkout.reference, provider }),
+		).rejects.toThrow("Payment amount does not match the sale total");
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(100);
+
+		await expireOnlineSales(db, {
+			now: new Date(Date.now() + 31 * 60_000),
+		});
+		expect((await accountRow(f.profile.id)).pointsHeld).toBe(0);
+		expect((await accountRow(f.profile.id)).pointsBalance).toBe(100);
+	});
+
+	test("preview uses available points and the router scopes it to the customer", async () => {
+		const f = await fixture({ points: 1_000, maxPercent: 100 });
+		const provider = new MockPaymentProvider();
+		await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 200 }),
+		);
+
+		const preview = await previewRedemption(db, {
+			customerProfileId: f.profile.id,
+			saleTotalMinor: 100_000,
+			points: 500,
+		});
+		expect(preview.maxRedeemablePoints).toBe(800);
+		expect(preview.reason).toBeUndefined();
+
+		const overAvailable = await previewRedemption(db, {
+			customerProfileId: f.profile.id,
+			saleTotalMinor: 100_000,
+			points: 900,
+		});
+		expect(overAvailable.reason).toBe("Not enough points");
+
+		const viaRouter = await createCaller(
+			db,
+			f.customer.session,
+		).loyalty.redemptionPreview({
+			saleTotalMinor: 100_000,
+			points: 500,
+		});
+		expect(viaRouter).toMatchObject({
+			maxRedeemablePoints: 800,
+			valueMinor: 50_000,
+		});
+
+		const stranger = await createCustomer(db);
+		const empty = await createCaller(
+			db,
+			stranger.session,
+		).loyalty.redemptionPreview({
+			saleTotalMinor: 100_000,
+			points: 500,
+		});
+		expect(empty.maxRedeemablePoints).toBe(0);
+		expect(empty.reason).toBe("Not enough points");
+	});
+
+	test("concurrent confirmations do not double-debit", async () => {
+		const f = await fixture({ points: 200 });
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			onlineInput(f, provider, { loyaltyPoints: 100 }),
+		);
+
+		const results = await Promise.allSettled([
+			confirmOnlinePayment(db, {
+				reference: checkout.reference,
+				provider,
+				eventId: "evt-concurrent-a",
+			}),
+			confirmOnlinePayment(db, {
+				reference: checkout.reference,
+				provider,
+				eventId: "evt-concurrent-b",
+			}),
+		]);
+
+		expect(results.every((result) => result.status === "fulfilled")).toBe(true);
+		const outcomes = results
+			.filter(
+				(
+					result,
+				): result is PromiseFulfilledResult<
+					Awaited<ReturnType<typeof confirmOnlinePayment>>
+				> => result.status === "fulfilled",
+			)
+			.map((result) => result.value.outcome)
+			.sort();
+		expect(outcomes).toEqual(["ALREADY_CONFIRMED", "CONFIRMED"]);
+
+		const paymentRows = await db
+			.select()
+			.from(payments)
+			.where(eq(payments.saleId, checkout.sale.id));
+		expect(paymentRows.filter((row) => row.method === "LOYALTY")).toHaveLength(
+			1,
+		);
+		const entries = await ledger(f.profile.id);
+		expect(entries.filter((entry) => entry.type === "REDEEM")).toHaveLength(1);
+
+		const account = await accountRow(f.profile.id);
+		expect(account.pointsHeld).toBe(0);
+		expect(account.pointsBalance).toBe(109);
 	});
 });
 

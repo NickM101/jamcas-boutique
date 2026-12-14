@@ -820,8 +820,12 @@ export async function completeReturn(
 					balance = balanceAfter;
 				}
 				if (reversePoints > 0) {
-					// Never drive the balance negative; note any shortfall.
-					const actual = Math.min(reversePoints, balance);
+					// Never spend held points or drive the balance negative;
+					// note any shortfall.
+					const actual = Math.min(
+						reversePoints,
+						Math.max(0, balance - account.pointsHeld),
+					);
 					if (actual > 0) {
 						const shortfall = reversePoints - actual;
 						const balanceAfter = balance - actual;

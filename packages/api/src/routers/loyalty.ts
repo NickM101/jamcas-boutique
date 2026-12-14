@@ -31,6 +31,11 @@ const adjustInput = z.object({
 	reason: z.string().trim().min(1).max(500),
 });
 
+const redemptionPreviewInput = z.object({
+	saleTotalMinor: z.number().int().min(0),
+	points: z.number().int().min(0),
+});
+
 export const loyaltyRouter = router({
 	/** Signed-in customer's own balance, rule and recent ledger entries. */
 	me: authedProcedure.query(async ({ ctx }) =>
@@ -52,6 +57,20 @@ export const loyaltyRouter = router({
 			effectiveTo: rule.effectiveTo,
 		};
 	}),
+
+	/**
+	 * Redemption preview for the signed-in customer's checkout UI: value,
+	 * maximum redeemable points and the first rule a request violates.
+	 */
+	redemptionPreview: authedProcedure
+		.input(redemptionPreviewInput)
+		.query(async ({ ctx, input }) =>
+			loyaltyService.previewRedemptionForUser(
+				ctx.db,
+				ctx.session.user.id,
+				input,
+			),
+		),
 
 	/** Staff POS lookup: profile identity and balance only, by phone. */
 	staffLookup: authedProcedure

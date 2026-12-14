@@ -90,12 +90,23 @@ export const loyaltyAccounts = pgTable(
 			.unique()
 			.references(() => customerProfiles.id, { onDelete: "restrict" }),
 		pointsBalance: integer("points_balance").notNull().default(0),
+		/**
+		 * Points reserved by pending online checkouts (L-004). Available points
+		 * are `points_balance - points_held`; a hold is committed or released
+		 * exactly once under the sale row lock.
+		 */
+		pointsHeld: integer("points_held").notNull().default(0),
 		...timestamps(),
 	},
 	(table) => [
 		check(
 			"loyalty_accounts_points_balance_check",
 			sql`${table.pointsBalance} >= 0`,
+		),
+		check("loyalty_accounts_points_held_check", sql`${table.pointsHeld} >= 0`),
+		check(
+			"loyalty_accounts_points_held_lte_balance_check",
+			sql`${table.pointsHeld} <= ${table.pointsBalance}`,
 		),
 	],
 );

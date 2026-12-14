@@ -50,6 +50,26 @@ export type RedeemForSaleInput = {
 	actorUserId: string | null;
 };
 
+export type HoldPointsInput = {
+	customerProfileId: string;
+	saleTotalMinor: number;
+	points: number;
+};
+
+export type CommitHeldPointsInput = {
+	saleId: string;
+	saleReference: string;
+	customerProfileId: string;
+	points: number;
+	valueMinor: number;
+	actorUserId: string | null;
+};
+
+export type ReleaseHeldPointsInput = {
+	customerProfileId: string;
+	points: number;
+};
+
 export type AdjustPointsInput = {
 	customerProfileId: string;
 	pointsDelta: number;
@@ -176,22 +196,15 @@ export async function getLoyaltySummary(db: Database, userId: string) {
 }
 
 /**
- * Compute what a redemption request would be worth without posting it. The
- * reason explains the first rule the request violates, if any.
+ * Pure preview computation shared by the signed-in query and the POS
+ * preview. `availablePoints` already excludes points held by pending online
+ * checkouts. The reason explains the first rule the request violates, if any.
  */
-export async function previewRedemption(
-	db: Database,
-	input: RedemptionPreviewInput,
-): Promise<RedemptionPreview> {
-	assertPoints(input.points);
-	if (!Number.isInteger(input.saleTotalMinor) || input.saleTotalMinor < 0) {
-		throw new ServiceError(
-			"BAD_REQUEST",
-			"Sale total must be a non-negative integer",
-		);
-	}
-
-	const rule = await getActiveRule(db);
+function buildRedemptionPreview(
+	rule: LoyaltyRule | null,
+	availablePoints: number,
+	input: { saleTotalMinor: number; points: number },
+): RedemptionPreview {
 	if (!rule) {
 		return {
 			points: input.points,
@@ -202,19 +215,13 @@ export async function previewRedemption(
 		};
 	}
 
-	const [account] = await db
-		.select()
-		.from(loyaltyAccounts)
-		.where(eq(loyaltyAccounts.customerProfileId, input.customerProfileId));
-	const balance = account?.pointsBalance ?? 0;
-
 	const maxValueMinor = Math.floor(
 		(input.saleTotalMinor * rule.maxRedeemPercent) / 100,
 	);
 	const maxRedeemablePoints = Math.max(
 		0,
 		Math.min(
-			balance,
+			availablePoints,
 			Math.floor(maxValueMinor / rule.redeemValueMinorPerPoint),
 		),
 	);
@@ -223,7 +230,7 @@ export async function previewRedemption(
 	let reason: string | undefined;
 	if (input.points < rule.minRedeemPoints) {
 		reason = `At least ${rule.minRedeemPoints} points are required`;
-	} else if (input.points > balance) {
+	} else if (input.points > availablePoints) {
 		reason = "Not enough points";
 	} else if (valueMinor > maxValueMinor) {
 		reason = `At most ${rule.maxRedeemPercent}% of the sale total can be paid with points`;
@@ -236,6 +243,230 @@ export async function previewRedemption(
 		maxValueMinor,
 		...(reason ? { reason } : {}),
 	};
+}
+
+function assertPreviewInput(input: { saleTotalMinor: number; points: number }) {
+	assertPoints(input.points);
+	if (!Number.isInteger(input.saleTotalMinor) || input.saleTotalMinor < 0) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"Sale total must be a non-negative integer",
+		);
+	}
+}
+
+/**
+ * Compute what a redemption request would be worth without posting it. Points
+ * held by pending online checkouts are not available.
+ */
+export async function previewRedemption(
+	db: Database,
+	input: RedemptionPreviewInput,
+): Promise<RedemptionPreview> {
+	assertPreviewInput(input);
+
+	const rule = await getActiveRule(db);
+	const [account] = await db
+		.select()
+		.from(loyaltyAccounts)
+		.where(eq(loyaltyAccounts.customerProfileId, input.customerProfileId));
+	const availablePoints = account
+		? account.pointsBalance - account.pointsHeld
+		: 0;
+
+	return buildRedemptionPreview(rule, availablePoints, input);
+}
+
+/**
+ * Redemption preview for the signed-in customer (checkout UI). A customer
+ * without a profile yet has no points but still sees the rule's cap.
+ */
+export async function previewRedemptionForUser(
+	db: Database,
+	userId: string,
+	input: { saleTotalMinor: number; points: number },
+): Promise<RedemptionPreview> {
+	assertPreviewInput(input);
+
+	const rule = await getActiveRule(db);
+	const [profile] = await db
+		.select({ id: customerProfiles.id })
+		.from(customerProfiles)
+		.where(eq(customerProfiles.userId, userId));
+	if (!profile) {
+		return buildRedemptionPreview(rule, 0, input);
+	}
+
+	const [account] = await db
+		.select()
+		.from(loyaltyAccounts)
+		.where(eq(loyaltyAccounts.customerProfileId, profile.id));
+	const availablePoints = account
+		? account.pointsBalance - account.pointsHeld
+		: 0;
+
+	return buildRedemptionPreview(rule, availablePoints, input);
+}
+
+/**
+ * Reserve points for an online checkout's payment hold (L-004). Locks the
+ * account, applies the same minimum/available/cap checks as `redeemForSale`
+ * and increments `points_held`. Returns the redemption value in minor units.
+ * Callers must already be in the checkout transaction.
+ */
+export async function holdPointsForSale(
+	tx: Transaction,
+	input: HoldPointsInput,
+): Promise<number> {
+	if (!Number.isInteger(input.points) || input.points <= 0) {
+		throw new ServiceError("BAD_REQUEST", "Points must be a positive integer");
+	}
+
+	const rule = await getActiveRule(tx);
+	if (!rule) {
+		throw new ServiceError("BAD_REQUEST", "Loyalty rules are not configured");
+	}
+
+	const account = await getOrCreateAccount(tx, input.customerProfileId);
+	if (input.points < rule.minRedeemPoints) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			`At least ${rule.minRedeemPoints} points are required`,
+		);
+	}
+	const availablePoints = account.pointsBalance - account.pointsHeld;
+	if (input.points > availablePoints) {
+		throw new ServiceError("CONFLICT", "Not enough points");
+	}
+
+	const valueMinor = input.points * rule.redeemValueMinorPerPoint;
+	const maxValueMinor = Math.floor(
+		(input.saleTotalMinor * rule.maxRedeemPercent) / 100,
+	);
+	if (valueMinor > maxValueMinor) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			`At most ${rule.maxRedeemPercent}% of the sale total can be paid with points`,
+		);
+	}
+	if (valueMinor >= input.saleTotalMinor) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"Redemption must leave an amount to pay",
+		);
+	}
+
+	await tx
+		.update(loyaltyAccounts)
+		.set({
+			pointsHeld: account.pointsHeld + input.points,
+			updatedAt: new Date(),
+		})
+		.where(eq(loyaltyAccounts.id, account.id));
+
+	return valueMinor;
+}
+
+/**
+ * Commit a held online redemption on payment success: insert the LOYALTY
+ * payment, debit the ledger and decrement both `points_held` and
+ * `points_balance`. The sale row is already locked by the caller; the
+ * payment/ledger idempotency keys make retries safe.
+ */
+export async function commitHeldPoints(
+	tx: Transaction,
+	input: CommitHeldPointsInput,
+): Promise<typeof payments.$inferSelect> {
+	const paymentKey = `${input.saleId}:loyalty`;
+	const [existingPayment] = await tx
+		.select()
+		.from(payments)
+		.where(eq(payments.idempotencyKey, paymentKey));
+	if (existingPayment) {
+		return existingPayment;
+	}
+
+	const account = await getOrCreateAccount(tx, input.customerProfileId);
+	if (account.pointsHeld < input.points) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Held points are lower than the redemption",
+		);
+	}
+	if (account.pointsBalance < input.points) {
+		throw new ServiceError("CONFLICT", "Not enough points");
+	}
+
+	const now = new Date();
+	const [payment] = await tx
+		.insert(payments)
+		.values({
+			saleId: input.saleId,
+			method: "LOYALTY",
+			status: "SUCCEEDED",
+			amountMinor: input.valueMinor,
+			provider: "LOYALTY",
+			idempotencyKey: paymentKey,
+			receivedByUserId: input.actorUserId,
+			paidAt: now,
+		})
+		.returning();
+	if (!payment) {
+		throw new ServiceError("CONFLICT", "Loyalty payment could not be recorded");
+	}
+
+	const balanceAfter = account.pointsBalance - input.points;
+	await tx.insert(loyaltyTransactions).values({
+		accountId: account.id,
+		saleId: input.saleId,
+		paymentId: payment.id,
+		type: "REDEEM",
+		pointsDelta: -input.points,
+		balanceAfter,
+		reason: `Redeemed online on sale ${input.saleReference}`,
+		actorUserId: input.actorUserId,
+		idempotencyKey: `REDEEM:${input.saleId}`,
+	});
+	await tx
+		.update(loyaltyAccounts)
+		.set({
+			pointsBalance: balanceAfter,
+			pointsHeld: account.pointsHeld - input.points,
+			updatedAt: now,
+		})
+		.where(eq(loyaltyAccounts.id, account.id));
+
+	return payment;
+}
+
+/**
+ * Release a held online redemption on expiry or cancellation. Decrements
+ * `points_held` only. Callers hold the sale row lock and only call this while
+ * the sale is still PENDING_PAYMENT, so it runs at most once.
+ */
+export async function releaseHeldPoints(
+	tx: Transaction,
+	input: ReleaseHeldPointsInput,
+): Promise<void> {
+	if (input.points <= 0) {
+		return;
+	}
+
+	const account = await getOrCreateAccount(tx, input.customerProfileId);
+	if (account.pointsHeld < input.points) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Held points are lower than the reservation",
+		);
+	}
+
+	await tx
+		.update(loyaltyAccounts)
+		.set({
+			pointsHeld: account.pointsHeld - input.points,
+			updatedAt: new Date(),
+		})
+		.where(eq(loyaltyAccounts.id, account.id));
 }
 
 /**
@@ -291,7 +522,7 @@ export async function redeemForSale(
 			`At least ${rule.minRedeemPoints} points are required`,
 		);
 	}
-	if (input.points > account.pointsBalance) {
+	if (input.points > account.pointsBalance - account.pointsHeld) {
 		throw new ServiceError("CONFLICT", "Not enough points");
 	}
 
@@ -466,6 +697,12 @@ export async function adjustPoints(
 				"Adjustment would make the points balance negative",
 			);
 		}
+		if (balanceAfter < account.pointsHeld) {
+			throw new ServiceError(
+				"CONFLICT",
+				"Adjustment would spend points held by a pending online checkout",
+			);
+		}
 
 		const [entry] = await tx
 			.insert(loyaltyTransactions)
@@ -551,10 +788,10 @@ export async function reverseSaleAward(
 		if (!account) {
 			throw new ServiceError("NOT_FOUND", "Loyalty account not found");
 		}
-		if (account.pointsBalance < earned.pointsDelta) {
+		if (account.pointsBalance - account.pointsHeld < earned.pointsDelta) {
 			throw new ServiceError(
 				"CONFLICT",
-				"Points have already been spent; the award cannot be reversed",
+				"Points have already been spent or are held; the award cannot be reversed",
 			);
 		}
 

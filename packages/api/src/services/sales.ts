@@ -39,7 +39,13 @@ import {
 import { recordForProfileBestEffort } from "./engagement";
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
-import { earnForSale, redeemForSale } from "./loyalty";
+import {
+	commitHeldPoints,
+	earnForSale,
+	holdPointsForSale,
+	redeemForSale,
+	releaseHeldPoints,
+} from "./loyalty";
 import {
 	branchStaffUserIds,
 	customerProfileUserId,
@@ -103,6 +109,8 @@ export type CreateOnlineCheckoutInput = {
 	idempotencyKey?: string;
 	callbackUrl?: string;
 	provider: PaymentProvider;
+	/** Points to reserve for the payment hold; requires a customer account (L-004). */
+	loyaltyPoints?: number;
 };
 
 export type ConfirmOnlinePaymentInput = {
@@ -518,6 +526,27 @@ async function releaseHold(tx: Transaction, sale: SaleRow) {
 			.set({ quantityReserved: row.quantityReserved - item.quantity })
 			.where(eq(inventory.id, row.id));
 	}
+}
+
+/**
+ * Release points held by an online checkout exactly once. Callers hold the
+ * sale row lock and only call this during a PENDING_PAYMENT -> EXPIRED or
+ * CANCELLED transition.
+ */
+async function releaseLoyaltyHold(tx: Transaction, sale: SaleRow) {
+	if (sale.loyaltyPointsRequested <= 0) {
+		return;
+	}
+	if (!sale.customerProfileId) {
+		throw new ServiceError(
+			"CONFLICT",
+			"Loyalty hold is missing its customer profile",
+		);
+	}
+	await releaseHeldPoints(tx, {
+		customerProfileId: sale.customerProfileId,
+		points: sale.loyaltyPointsRequested,
+	});
 }
 
 /**
@@ -1293,6 +1322,24 @@ export async function createOnlineCheckout(
 			0,
 		);
 
+		const loyaltyPoints = input.loyaltyPoints ?? 0;
+		if (!Number.isInteger(loyaltyPoints) || loyaltyPoints < 0) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Loyalty points must be a non-negative integer",
+			);
+		}
+		// Reserve points for the payment hold before the provider is charged,
+		// so the same points cannot be spent by a second checkout (L-004).
+		const loyaltyValueMinor =
+			loyaltyPoints > 0
+				? await holdPointsForSale(tx, {
+						customerProfileId: profile.id,
+						saleTotalMinor: subtotalMinor,
+						points: loyaltyPoints,
+					})
+				: 0;
+
 		const [sale] = await tx
 			.insert(sales)
 			.values({
@@ -1305,6 +1352,8 @@ export async function createOnlineCheckout(
 				status: "PENDING_PAYMENT",
 				subtotalMinor,
 				totalMinor: subtotalMinor,
+				loyaltyPointsRequested: loyaltyPoints,
+				loyaltyValueMinor,
 				expiresAt: new Date(
 					now.getTime() + settings.onlineSaleHoldMinutes * 60_000,
 				),
@@ -1357,9 +1406,16 @@ export async function createOnlineCheckout(
 		};
 	});
 
+	// The provider only charges the non-loyalty tender; the sale total and
+	// balance due stay the full merchandise total.
+	const amountDueMinor = Math.max(
+		0,
+		checkout.detail.totalMinor - checkout.detail.loyaltyValueMinor,
+	);
+
 	const initialization = await input.provider.initialize({
 		email: checkout.email,
-		amountMinor: checkout.detail.totalMinor,
+		amountMinor: amountDueMinor,
 		currency: "KES",
 		reference: checkout.detail.reference,
 		callbackUrl: input.callbackUrl,
@@ -1413,13 +1469,6 @@ export async function confirmOnlinePayment(
 	if (verification.status !== "SUCCEEDED") {
 		return { sale: initial, outcome: "PENDING", paymentId: null };
 	}
-	if (verification.amountMinor !== initial.totalMinor) {
-		throw new ServiceError(
-			"CONFLICT",
-			"Payment amount does not match the sale total",
-		);
-	}
-
 	const providerReference =
 		input.providerReference ?? verification.providerReference;
 	const paymentKey = input.eventId
@@ -1446,6 +1495,14 @@ export async function confirmOnlinePayment(
 			return { sale, outcome: "IGNORED" as const, paymentId: null };
 		}
 
+		// A held loyalty redemption reduces the amount the provider charges.
+		if (verification.amountMinor !== sale.totalMinor - sale.loyaltyValueMinor) {
+			throw new ServiceError(
+				"CONFLICT",
+				"Payment amount does not match the sale total",
+			);
+		}
+
 		const [existingPayment] = await tx
 			.select()
 			.from(payments)
@@ -1466,6 +1523,26 @@ export async function confirmOnlinePayment(
 
 		await consumeHold(tx, sale, null);
 
+		// Commit the held redemption after the inventory lock: insert the
+		// LOYALTY tender, debit the ledger and drop the hold. `earnForSale`
+		// below excludes this tender, so points earn on the reduced amount only.
+		if (sale.loyaltyPointsRequested > 0) {
+			if (!sale.customerProfileId) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Loyalty hold is missing its customer profile",
+				);
+			}
+			await commitHeldPoints(tx, {
+				saleId: sale.id,
+				saleReference: sale.reference,
+				customerProfileId: sale.customerProfileId,
+				points: sale.loyaltyPointsRequested,
+				valueMinor: sale.loyaltyValueMinor,
+				actorUserId: null,
+			});
+		}
+
 		const now = new Date();
 		const channel = verification.channel?.toLowerCase() ?? "";
 		const [payment] = await tx
@@ -1477,7 +1554,7 @@ export async function confirmOnlinePayment(
 						? "MPESA"
 						: "CARD",
 				status: "SUCCEEDED",
-				amountMinor: sale.totalMinor,
+				amountMinor: sale.totalMinor - sale.loyaltyValueMinor,
 				provider: input.provider.name,
 				providerReference,
 				idempotencyKey: paymentKey,
@@ -1569,6 +1646,7 @@ export async function expireOnlineSales(
 			}
 
 			await releaseHold(tx, sale);
+			await releaseLoyaltyHold(tx, sale);
 			await tx
 				.update(sales)
 				.set({ status: "EXPIRED" })
@@ -1632,6 +1710,7 @@ export async function cancelSale(db: Database, input: CancelSaleInput) {
 
 		if (sale.channel === "ONLINE") {
 			await releaseHold(tx, sale);
+			await releaseLoyaltyHold(tx, sale);
 		} else {
 			await restorePosStock(tx, sale, input.actorUserId);
 		}

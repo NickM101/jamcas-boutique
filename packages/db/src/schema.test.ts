@@ -1161,6 +1161,59 @@ describe("sale constraints", () => {
 			{ errno: "23505", constraint: "sales_idempotency_key_key" },
 		);
 	});
+
+	test("rejects invalid loyalty redemption fields", async () => {
+		const { branch } = await createSaleFixture();
+		const base = {
+			channel: "POS" as const,
+			branchId: branch.id,
+			subtotalMinor: 1_000,
+			totalMinor: 1_000,
+		};
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						...base,
+						reference: "SALE-LOYALTY-NEGATIVE-POINTS",
+						idempotencyKey: "sale-loyalty-negative-points",
+						loyaltyPointsRequested: -1,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_loyalty_points_requested_check" },
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						...base,
+						reference: "SALE-LOYALTY-NEGATIVE-VALUE",
+						idempotencyKey: "sale-loyalty-negative-value",
+						loyaltyValueMinor: -1,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_loyalty_value_minor_check" },
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(sales)
+					.values({
+						...base,
+						reference: "SALE-LOYALTY-OVER-TOTAL",
+						idempotencyKey: "sale-loyalty-over-total",
+						loyaltyPointsRequested: 10,
+						loyaltyValueMinor: 1_001,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "sales_loyalty_value_lte_total_check" },
+		);
+	});
 });
 
 describe("sale item constraints", () => {
@@ -1554,6 +1607,39 @@ describe("loyalty constraints", () => {
 				constraint: "loyalty_accounts_points_balance_check",
 			},
 		);
+	});
+
+	test("rejects negative held points or a hold above the balance", async () => {
+		const { account } = await createLoyaltyFixture(100);
+
+		await expectDbError(
+			() =>
+				db
+					.update(loyaltyAccounts)
+					.set({ pointsHeld: -1 })
+					.where(sql`${loyaltyAccounts.id} = ${account.id}`),
+			{ errno: "23514", constraint: "loyalty_accounts_points_held_check" },
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.update(loyaltyAccounts)
+					.set({ pointsHeld: 101 })
+					.where(sql`${loyaltyAccounts.id} = ${account.id}`),
+			{
+				errno: "23514",
+				constraint: "loyalty_accounts_points_held_lte_balance_check",
+			},
+		);
+
+		// A hold equal to the balance is allowed.
+		const [held] = await db
+			.update(loyaltyAccounts)
+			.set({ pointsHeld: 100 })
+			.where(sql`${loyaltyAccounts.id} = ${account.id}`)
+			.returning();
+		expect(held?.pointsHeld).toBe(100);
 	});
 
 	test("rejects a zero points delta", async () => {

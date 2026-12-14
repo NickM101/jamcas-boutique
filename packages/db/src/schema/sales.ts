@@ -88,6 +88,12 @@ export const sales = pgTable(
 		balanceDueMinor: bigint("balance_due_minor", { mode: "number" })
 			.notNull()
 			.generatedAlwaysAs(sql`total_minor - amount_paid_minor`),
+		/** Points reserved for this sale's payment hold (L-004, online only). */
+		loyaltyPointsRequested: integer("loyalty_points_requested")
+			.notNull()
+			.default(0),
+		/** Redemption value of the requested points, in minor units. */
+		loyaltyValueMinor: money("loyalty_value_minor").default(0),
 		discountReason: text("discount_reason"),
 		expiresAt: timestamp("expires_at", { withTimezone: true }),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -111,6 +117,18 @@ export const sales = pgTable(
 		check(
 			"sales_amount_paid_lte_total_check",
 			sql`${table.amountPaidMinor} <= ${table.totalMinor}`,
+		),
+		check(
+			"sales_loyalty_points_requested_check",
+			sql`${table.loyaltyPointsRequested} >= 0`,
+		),
+		check(
+			"sales_loyalty_value_minor_check",
+			sql`${table.loyaltyValueMinor} >= 0`,
+		),
+		check(
+			"sales_loyalty_value_lte_total_check",
+			sql`${table.loyaltyValueMinor} <= ${table.totalMinor}`,
 		),
 		index("sales_branch_status_created_idx").on(
 			table.branchId,

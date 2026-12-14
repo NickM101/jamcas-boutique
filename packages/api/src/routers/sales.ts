@@ -82,6 +82,7 @@ const checkoutInput = z.object({
 	phone: z.string().trim().max(30).optional(),
 	notes: z.string().trim().max(1000).optional(),
 	callbackUrl: z.url().optional(),
+	loyaltyPoints: z.number().int().min(0).optional(),
 });
 
 const confirmPaymentInput = z.object({
