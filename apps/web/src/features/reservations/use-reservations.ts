@@ -1,0 +1,55 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useTRPC } from "@/utils/trpc";
+
+/** Public fitting availability for one branch and calendar date. */
+export function useAvailability(branchId: string, date: string) {
+	const trpc = useTRPC();
+	return useQuery({
+		...trpc.reservations.availability.queryOptions({ branchId, date }),
+		enabled: Boolean(branchId && date),
+	});
+}
+
+/** The signed-in customer's own reservations. */
+export function useMyReservations() {
+	const trpc = useTRPC();
+	return useQuery(
+		trpc.reservations.mine.queryOptions({ limit: 50, offset: 0 }),
+	);
+}
+
+function useInvalidateReservations() {
+	const trpc = useTRPC();
+	const queryClient = useQueryClient();
+
+	return async function invalidateReservations() {
+		await queryClient.invalidateQueries({
+			queryKey: trpc.reservations.pathKey(),
+		});
+	};
+}
+
+export function useCreateReservation() {
+	const trpc = useTRPC();
+	const invalidateReservations = useInvalidateReservations();
+
+	return useMutation(
+		trpc.reservations.create.mutationOptions({
+			onSuccess: invalidateReservations,
+		}),
+	);
+}
+
+export function useCancelReservation() {
+	const trpc = useTRPC();
+	const invalidateReservations = useInvalidateReservations();
+
+	return useMutation(
+		trpc.reservations.cancel.mutationOptions({
+			onSuccess: invalidateReservations,
+		}),
+	);
+}

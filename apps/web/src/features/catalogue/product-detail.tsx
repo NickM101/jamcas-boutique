@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ProductImage } from "@/components/store/product-image";
 import { SizeGuide } from "@/features/catalogue/size-guide";
 import { VariantBranchSelector } from "@/features/catalogue/variant-branch-selector";
+import { ReserveSection } from "@/features/reservations/reserve-section";
 import {
 	pickVariantForSelection,
 	primaryImage,
@@ -191,16 +192,18 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 					/>
 
 					<div className="space-y-2">
-						{canReserve && selectedBranch?.phone ? (
-							<a
-								href={`tel:${selectedBranch.phone}`}
-								className={buttonVariants({
-									size: "lg",
-									className: "min-h-11 w-full",
-								})}
-							>
-								Reserve at {selectedBranch.name} by phone
-							</a>
+						{canReserve && selectedVariant && selectedBranch ? (
+							<ReserveSection
+								branchId={selectedBranch.id}
+								branchName={selectedBranch.name}
+								variant={{
+									id: selectedVariant.id,
+									sku: selectedVariant.sku,
+									size: selectedVariant.size,
+									colour: selectedVariant.colour,
+									available: availability?.available ?? 0,
+								}}
+							/>
 						) : (
 							<button
 								type="button"
@@ -214,9 +217,8 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 							</button>
 						)}
 						<p className="text-muted-foreground text-xs">
-							Online checkout isn’t available yet. Reservations are free; call
-							the branch to book a fitting. Stock shown is live for the selected
-							branch.
+							Online checkout isn’t available yet. Reservations are free; sign
+							in to book a fitting. Stock shown is live for the selected branch.
 						</p>
 					</div>
 
