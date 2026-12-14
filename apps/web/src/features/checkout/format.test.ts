@@ -4,9 +4,9 @@ import { formatMoneyMinor, formatSaleDateTime, formatVariant } from "./format";
 
 describe("checkout formatting", () => {
 	it("formats integer minor units as KES", () => {
-		expect(formatMoneyMinor(850_000)).toMatch(/8,500\.00/);
-		expect(formatMoneyMinor(1)).toMatch(/0\.01/);
-		expect(formatMoneyMinor(0)).toMatch(/0\.00/);
+		expect(formatMoneyMinor(850_000)).toBe("KES 8,500");
+		expect(formatMoneyMinor(1)).toBe("KES 0.01");
+		expect(formatMoneyMinor(0)).toBe("KES 0");
 	});
 
 	it("returns a fallback for missing or invalid money", () => {

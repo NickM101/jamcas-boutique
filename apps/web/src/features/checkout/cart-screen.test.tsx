@@ -57,7 +57,7 @@ describe("CartScreen", () => {
 
 		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
 		expect(screen.getByText("2 items in your bag")).toBeInTheDocument();
-		expect(screen.getAllByText(/17,000\.00/).length).toBeGreaterThan(0);
+		expect(screen.getAllByText(/17,000/).length).toBeGreaterThan(0);
 		expect(
 			screen.getByRole("link", { name: "Go to checkout" }),
 		).toHaveAttribute("href", "/checkout");
@@ -77,7 +77,7 @@ describe("CartScreen", () => {
 		expect(
 			screen.getByLabelText("Quantity of Aurora Maxi Dress"),
 		).toHaveTextContent("3");
-		expect(screen.getAllByText(/25,500\.00/).length).toBeGreaterThan(0);
+		expect(screen.getAllByText(/25,500/).length).toBeGreaterThan(0);
 	});
 
 	it("removes a line and returns to the empty state", async () => {

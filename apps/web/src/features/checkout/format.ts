@@ -1,33 +1,22 @@
 /**
  * Formatting helpers for the customer checkout.
  *
- * Money is stored and summed as integer minor units everywhere; the division
- * below happens only at the display edge. Dates arrive as Date objects from the
+ * Money is stored and summed as integer minor units everywhere and formatted
+ * by the shared storefront helper. Dates arrive as Date objects from the
  * server types but as ISO strings over the wire, so helpers accept both.
  */
 
-export const BOUTIQUE_TIME_ZONE = "Africa/Nairobi";
+import { formatKes } from "@/lib/money";
 
-const kesFormatter = new Intl.NumberFormat("en-KE", {
-	style: "currency",
-	currency: "KES",
-});
+export const BOUTIQUE_TIME_ZONE = "Africa/Nairobi";
 
 type DateValue = string | Date;
 
-/** Format integer KES minor units for display, e.g. 850000 -> "Ksh 8,500.00". */
+/** Format integer KES minor units for display, e.g. 850000 -> "KES 8,500". */
 export function formatMoneyMinor(
 	minorUnits: number | null | undefined,
 ): string {
-	if (
-		minorUnits === null ||
-		minorUnits === undefined ||
-		!Number.isFinite(minorUnits)
-	) {
-		return "Price unavailable";
-	}
-
-	return kesFormatter.format(Math.trunc(minorUnits) / 100);
+	return formatKes(minorUnits);
 }
 
 /** Medium date + short time in the boutique timezone, e.g. "14 Dec 2026, 09:00". */

@@ -282,4 +282,22 @@ export const salesRouter = router({
 		}
 		return detail;
 	}),
+
+	/** One sale by its customer-facing reference, same access rules as `get`. */
+	getByReference: authedProcedure
+		.input(z.object({ reference: z.string().trim().min(1).max(100) }))
+		.query(async ({ ctx, input }) => {
+			const detail = await runService(() =>
+				salesService.getSaleByReference(ctx.db, input.reference),
+			);
+			if (!isCustomerOwner(ctx, detail)) {
+				await requireRole(
+					ctx.db,
+					ctx.session,
+					SALE_READ_ROLES,
+					detail.branch.id,
+				);
+			}
+			return detail;
+		}),
 });

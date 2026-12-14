@@ -64,21 +64,10 @@ export function useMySales(limit = 50) {
 }
 
 /**
- * Resolve a sale by its public reference from the customer's own sales.
- *
- * The sales API exposes `get` by sale id; the confirmation route only carries
- * the reference, so the customer's sale list is the authoritative lookup and
- * also enforces ownership server-side.
+ * Resolve a sale by its public reference. The API returns the sale only to its
+ * owning customer or branch staff, so ownership is enforced server-side.
  */
 export function useSaleByReference(reference: string) {
 	const trpc = useTRPC();
-	return useQuery(
-		trpc.sales.mine.queryOptions(
-			{ limit: 100, offset: 0 },
-			{
-				select: (sales) =>
-					sales.find((sale) => sale.reference === reference) ?? null,
-			},
-		),
-	);
+	return useQuery(trpc.sales.getByReference.queryOptions({ reference }));
 }

@@ -96,7 +96,7 @@ describe("AccountOrders", () => {
 		expect(screen.getByText("SALE-20261213-EFGH5678")).toBeInTheDocument();
 		expect(screen.getByText("Paid")).toBeInTheDocument();
 		expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
-		expect(screen.getByText(/17,000\.00/)).toBeInTheDocument();
+		expect(screen.getByText(/17,000/)).toBeInTheDocument();
 		expect(
 			screen.getAllByRole("link", { name: "View order" })[0],
 		).toHaveAttribute("href", "/checkout/SALE-20261214-ABCD1234");
