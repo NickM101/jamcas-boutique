@@ -58,6 +58,16 @@ export function ReturnItemsSection({ detail }: { detail: ReturnDetail }) {
 							<span className="text-muted-foreground"> · Restock: </span>
 							{item.restock && item.condition === "SELLABLE" ? "Yes" : "No"}
 						</p>
+						{item.units && item.units.length > 0 ? (
+							<p className="text-xs">
+								<span className="text-muted-foreground">Units: </span>
+								{item.units
+									.map(
+										(unit) => `${unit.serial} (${unit.status.toLowerCase()})`,
+									)
+									.join(", ")}
+							</p>
+						) : null}
 					</li>
 				))}
 				{detail.items.length === 0 ? (

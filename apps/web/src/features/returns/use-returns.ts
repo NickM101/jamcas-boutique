@@ -40,6 +40,18 @@ export function useReturnDetail(returnId: string | null) {
 	});
 }
 
+/**
+ * The original sale behind a return, used to show which sold units can be
+ * handed back when staff receive the garments.
+ */
+export function useSaleForReturn(saleId: string | null) {
+	const trpc = useTRPC();
+	return useQuery({
+		...trpc.sales.staffGet.queryOptions({ saleId: saleId ?? "" }),
+		enabled: Boolean(saleId),
+	});
+}
+
 /** Customer or staff request for a completed sale. */
 export function useRequestReturn() {
 	const trpc = useTRPC();

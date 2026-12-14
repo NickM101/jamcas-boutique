@@ -21,6 +21,8 @@ export type AdminOccasion = {
 	updatedAt: string;
 };
 
+export type TrackingMode = "QUANTITY" | "SERIALIZED";
+
 export type AdminVariant = {
 	id: string;
 	productId: string;
@@ -29,6 +31,7 @@ export type AdminVariant = {
 	colour: string | null;
 	priceOverrideMinor: number | null;
 	costMinor: number | null;
+	trackingMode: TrackingMode;
 	active: boolean;
 	createdAt: string;
 	updatedAt: string;

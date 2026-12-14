@@ -10,6 +10,7 @@ const hooks = vi.hoisted(() => ({
 	useStaffReturns: vi.fn(),
 	useReturnDetail: vi.fn(),
 	useReturnAccount: vi.fn(),
+	useSaleForReturn: vi.fn(),
 	useApproveReturn: vi.fn(),
 	useRejectReturn: vi.fn(),
 	useReceiveReturn: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
 	hooks.useStaffReturns.mockReturnValue(queryStub([makeReturnSummary()]));
 	hooks.useReturnDetail.mockReturnValue(queryStub(makeReturnDetail()));
 	hooks.useReturnAccount.mockReturnValue(queryStub({ roles: [] }));
+	hooks.useSaleForReturn.mockReturnValue(queryStub({ items: [] }));
 	hooks.useApproveReturn.mockReturnValue(mutationStub());
 	hooks.useRejectReturn.mockReturnValue(mutationStub());
 	hooks.useReceiveReturn.mockReturnValue(mutationStub());

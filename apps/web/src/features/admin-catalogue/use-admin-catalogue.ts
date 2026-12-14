@@ -112,6 +112,60 @@ export function useSetVariantActive() {
 	);
 }
 
+/** U-004: OWNER/MANAGER switch between quantity and serialized tracking. */
+export function useSetVariantTrackingMode() {
+	const trpc = useTRPC();
+	const invalidate = useInvalidateProducts();
+	return useMutation(
+		trpc.admin.variants.setTrackingMode.mutationOptions({
+			onSuccess: invalidate,
+		}),
+	);
+}
+
+/** Units of one SERIALIZED variant, newest receipt first. */
+export function useVariantUnits(variantId: string | null) {
+	const trpc = useTRPC();
+	return useQuery({
+		...trpc.admin.units.list.queryOptions({
+			variantId: variantId ?? "",
+			limit: 100,
+			offset: 0,
+		}),
+		enabled: Boolean(variantId),
+	});
+}
+
+/** Receive one or more physical units for a serialized variant. */
+export function useReceiveUnits() {
+	const trpc = useTRPC();
+	const invalidate = useInvalidateProducts();
+	return useMutation(
+		trpc.admin.units.receive.mutationOptions({ onSuccess: invalidate }),
+	);
+}
+
+/** Write off an in-stock unit as damaged. */
+export function useDamageUnit() {
+	const trpc = useTRPC();
+	const invalidate = useInvalidateProducts();
+	return useMutation(
+		trpc.admin.units.damage.mutationOptions({ onSuccess: invalidate }),
+	);
+}
+
+/** Active branches, used when receiving units into a branch. */
+export function useCatalogueBranches() {
+	const trpc = useTRPC();
+	return useQuery(trpc.catalogue.listBranches.queryOptions());
+}
+
+/** Signed-in roles; only OWNER/MANAGER may change tracking mode. */
+export function useCatalogueAccount() {
+	const trpc = useTRPC();
+	return useQuery(trpc.account.me.queryOptions());
+}
+
 /* ------------------------------------------------------------------ */
 /* Image mutations                                                     */
 /* ------------------------------------------------------------------ */

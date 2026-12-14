@@ -85,6 +85,13 @@ export type ReservationAllocationView = {
 	colour: string | null;
 	quantity: number;
 	releasedAt: string | Date | null;
+	/** Physical units behind the hold; released links stay for audit. */
+	units: Array<{
+		id: string;
+		serial: string;
+		status: "IN_STOCK" | "RESERVED" | "SOLD" | "IN_TRANSFER" | "DAMAGED";
+		releasedAt: string | Date | null;
+	}>;
 };
 
 /** Detail view model (matches reservations.staffGet). */

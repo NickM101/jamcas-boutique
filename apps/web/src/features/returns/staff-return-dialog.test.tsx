@@ -8,6 +8,7 @@ import { makeReturnDetail } from "./test-fixtures";
 const hooks = vi.hoisted(() => ({
 	useReturnDetail: vi.fn(),
 	useReturnAccount: vi.fn(),
+	useSaleForReturn: vi.fn(),
 	useApproveReturn: vi.fn(),
 	useRejectReturn: vi.fn(),
 	useReceiveReturn: vi.fn(),
@@ -44,18 +45,21 @@ const salesRoles = [
 
 let approve: ReturnType<typeof mutationStub>;
 let reject: ReturnType<typeof mutationStub>;
+let receive: ReturnType<typeof mutationStub>;
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	approve = mutationStub();
 	reject = mutationStub();
+	receive = mutationStub();
 	hooks.useApproveReturn.mockReturnValue(approve);
 	hooks.useRejectReturn.mockReturnValue(reject);
-	hooks.useReceiveReturn.mockReturnValue(mutationStub());
+	hooks.useReceiveReturn.mockReturnValue(receive);
 	hooks.useCompleteReturn.mockReturnValue(mutationStub());
 	hooks.useCancelReturn.mockReturnValue(mutationStub());
 	hooks.useReturnAccount.mockReturnValue(queryStub({ roles: managerRoles }));
 	hooks.useReturnDetail.mockReturnValue(queryStub(makeReturnDetail()));
+	hooks.useSaleForReturn.mockReturnValue(queryStub({ items: [] }));
 });
 
 describe("StaffReturnDialog", () => {
@@ -194,5 +198,117 @@ describe("StaffReturnDialog", () => {
 		await user.click(within(group).getByRole("button", { name: "Approve" }));
 
 		expect(screen.getByText("Return already approved")).toBeInTheDocument();
+	});
+
+	it("renders the units already received on a return item", () => {
+		render(<StaffReturnDialog returnId="ret-1" onClose={vi.fn()} />);
+
+		const items = screen.getByRole("region", { name: "Items" });
+		expect(
+			within(items).getByText(/JCB-DRESS-M-BLK-000001 \(in_stock\)/),
+		).toBeInTheDocument();
+	});
+
+	it("lets staff choose the exact sold units when receiving", async () => {
+		const user = userEvent.setup();
+		hooks.useReturnDetail.mockReturnValue(
+			queryStub(makeReturnDetail({ status: "APPROVED" })),
+		);
+		hooks.useSaleForReturn.mockReturnValue(
+			queryStub({
+				items: [
+					{
+						id: "si-1",
+						units: [
+							{
+								id: "unit-1",
+								serial: "JCB-DRESS-M-BLK-000001",
+								status: "SOLD",
+								releasedAt: null,
+							},
+							{
+								id: "unit-2",
+								serial: "JCB-DRESS-M-BLK-000002",
+								status: "SOLD",
+								releasedAt: null,
+							},
+						],
+					},
+				],
+			}),
+		);
+
+		render(<StaffReturnDialog returnId="ret-1" onClose={vi.fn()} />);
+		await user.click(screen.getByRole("button", { name: "Receive items" }));
+		await user.click(
+			screen.getByRole("checkbox", { name: /JCB-DRESS-M-BLK-000001/ }),
+		);
+		await user.click(
+			screen.getByRole("checkbox", { name: /JCB-DRESS-M-BLK-000002/ }),
+		);
+
+		const group = screen.getByRole("group", { name: "Receive items?" });
+		await user.click(
+			within(group).getByRole("button", { name: "Receive items" }),
+		);
+
+		expect(receive.mutate).toHaveBeenCalledWith(
+			{
+				returnId: "ret-1",
+				items: [
+					{
+						returnItemId: "ri-1",
+						unitIds: ["unit-1", "unit-2"],
+					},
+				],
+			},
+			expect.objectContaining({ onSuccess: expect.any(Function) }),
+		);
+	});
+
+	it("blocks receiving until the return quantity of units is chosen", async () => {
+		const user = userEvent.setup();
+		hooks.useReturnDetail.mockReturnValue(
+			queryStub(makeReturnDetail({ status: "APPROVED" })),
+		);
+		hooks.useSaleForReturn.mockReturnValue(
+			queryStub({
+				items: [
+					{
+						id: "si-1",
+						units: [
+							{
+								id: "unit-1",
+								serial: "JCB-DRESS-M-BLK-000001",
+								status: "SOLD",
+								releasedAt: null,
+							},
+							{
+								id: "unit-2",
+								serial: "JCB-DRESS-M-BLK-000002",
+								status: "SOLD",
+								releasedAt: null,
+							},
+						],
+					},
+				],
+			}),
+		);
+
+		render(<StaffReturnDialog returnId="ret-1" onClose={vi.fn()} />);
+		await user.click(screen.getByRole("button", { name: "Receive items" }));
+		await user.click(
+			screen.getByRole("checkbox", { name: /JCB-DRESS-M-BLK-000001/ }),
+		);
+
+		const group = screen.getByRole("group", { name: "Receive items?" });
+		await user.click(
+			within(group).getByRole("button", { name: "Receive items" }),
+		);
+
+		expect(
+			screen.getByText("Choose exactly 2 unit(s) for JCB-DRESS-M-BLK."),
+		).toBeInTheDocument();
+		expect(receive.mutate).not.toHaveBeenCalled();
 	});
 });

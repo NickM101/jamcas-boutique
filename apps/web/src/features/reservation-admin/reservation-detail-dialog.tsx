@@ -203,6 +203,9 @@ function AllocationsSection({ detail }: { detail: ReservationDetail }) {
 								<th scope="col" className="p-2 font-medium">
 									Variant
 								</th>
+								<th scope="col" className="p-2 font-medium">
+									Units
+								</th>
 								<th scope="col" className="p-2 text-right font-medium">
 									Qty
 								</th>
@@ -218,6 +221,16 @@ function AllocationsSection({ detail }: { detail: ReservationDetail }) {
 									<td className="p-2">{allocation.sku}</td>
 									<td className="p-2">
 										{formatVariant(allocation.size, allocation.colour)}
+									</td>
+									<td className="p-2 font-mono text-xs">
+										{allocation.units.length === 0
+											? "—"
+											: allocation.units
+													.map(
+														(unit) =>
+															`${unit.serial}${unit.releasedAt ? " (released)" : ""}`,
+													)
+													.join(", ")}
 									</td>
 									<td className="p-2 text-right tabular-nums">
 										{allocation.quantity}

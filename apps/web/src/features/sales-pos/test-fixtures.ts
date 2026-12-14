@@ -91,6 +91,20 @@ export function makeSale(overrides: Partial<SaleDetail> = {}): SaleDetail {
 				productNameSnapshot: "Chuka Wrap Dress",
 				sizeSnapshot: "M",
 				colourSnapshot: "Black",
+				units: [
+					{
+						id: "unit-1",
+						serial: "JCB-DRESS-M-BLK-000001",
+						status: "SOLD",
+						releasedAt: null,
+					},
+					{
+						id: "unit-2",
+						serial: "JCB-DRESS-M-BLK-000002",
+						status: "SOLD",
+						releasedAt: null,
+					},
+				],
 			},
 		],
 		payments: [

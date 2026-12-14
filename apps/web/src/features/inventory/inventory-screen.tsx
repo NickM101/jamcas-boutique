@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
+import Link from "next/link";
 import { useState } from "react";
 
 import { StaffErrorState } from "@/app/staff/_components/staff-error-state";
@@ -102,12 +103,20 @@ export function InventoryScreen() {
 
 	return (
 		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl font-semibold">Branch inventory</h1>
-				<p className="text-muted-foreground text-sm">
-					Check stock, correct counts and receive deliveries. Every change
-					writes an auditable stock movement.
-				</p>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-semibold">Branch inventory</h1>
+					<p className="text-muted-foreground text-sm">
+						Check stock, correct counts and receive deliveries. Every change
+						writes an auditable stock movement.
+					</p>
+				</div>
+				<Link
+					href="/staff/units"
+					className="border-border hover:bg-muted inline-flex min-h-11 items-center border px-4 text-sm font-medium"
+				>
+					Serialized units
+				</Link>
 			</div>
 
 			{branches.isPending ? (

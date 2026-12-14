@@ -51,6 +51,20 @@ export function makeSaleForReturn(
 				productNameSnapshot: "Chuka Wrap Dress",
 				sizeSnapshot: "M",
 				colourSnapshot: "Black",
+				units: [
+					{
+						id: "unit-1",
+						serial: "JCB-DRESS-M-BLK-000001",
+						status: "SOLD",
+						releasedAt: null,
+					},
+					{
+						id: "unit-2",
+						serial: "JCB-DRESS-M-BLK-000002",
+						status: "SOLD",
+						releasedAt: null,
+					},
+				],
 			},
 		],
 		payments: [],
@@ -143,6 +157,14 @@ export function makeReturnDetail(
 					soldQuantity: 2,
 					lineTotalMinor: 1_700_000,
 				},
+				units: [
+					{
+						id: "unit-1",
+						serial: "JCB-DRESS-M-BLK-000001",
+						status: "IN_STOCK",
+						releasedAt: NOW,
+					},
+				],
 			},
 		],
 		refunds: [],

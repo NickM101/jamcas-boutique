@@ -38,6 +38,7 @@ export const variantFixture: AdminVariant = {
 	colour: "Black",
 	priceOverrideMinor: null,
 	costMinor: 400_000,
+	trackingMode: "QUANTITY",
 	active: true,
 	createdAt: "2026-12-01T09:00:00.000Z",
 	updatedAt: "2026-12-01T09:00:00.000Z",

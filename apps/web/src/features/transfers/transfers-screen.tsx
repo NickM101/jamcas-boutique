@@ -67,6 +67,7 @@ export function TransfersScreen() {
 					size: variant.size,
 					colour: variant.colour,
 					available: variant.availability?.available ?? 0,
+					trackingMode: variant.trackingMode,
 				})),
 	);
 

@@ -64,6 +64,13 @@ export type SaleChannel = "ONLINE" | "POS";
 
 export type PaymentMethod = PosPaymentMethod | "CARD" | "LOYALTY";
 
+export type SaleItemUnit = {
+	id: string;
+	serial: string;
+	status: "IN_STOCK" | "RESERVED" | "SOLD" | "IN_TRANSFER" | "DAMAGED";
+	releasedAt: string | Date | null;
+};
+
 export type SaleItem = {
 	id: string;
 	variantId: string;
@@ -75,6 +82,8 @@ export type SaleItem = {
 	productNameSnapshot: string;
 	sizeSnapshot: string | null;
 	colourSnapshot: string | null;
+	/** Physical units behind the line (serialized variants). */
+	units?: SaleItemUnit[];
 };
 
 export type SalePayment = {

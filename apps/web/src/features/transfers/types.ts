@@ -42,10 +42,16 @@ export type SourceVariant = {
 	size: string | null;
 	colour: string | null;
 	available: number;
+	trackingMode: "QUANTITY" | "SERIALIZED";
 };
 
 export type CreateTransferValues = {
 	fromBranchId: string;
 	toBranchId: string;
-	items: { variantId: string; quantity: number }[];
+	items: {
+		variantId: string;
+		quantity: number;
+		/** SERIALIZED variants: exactly one IN_STOCK unit per quantity. */
+		unitIds?: string[];
+	}[];
 };

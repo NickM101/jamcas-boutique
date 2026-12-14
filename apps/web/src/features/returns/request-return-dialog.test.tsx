@@ -145,6 +145,17 @@ describe("RequestReturnDialog", () => {
 		});
 	});
 
+	it("shows the sold units for a serialized line", () => {
+		renderDialog();
+
+		expect(
+			screen.getByText("JCB-DRESS-M-BLK-000001 · sold"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("JCB-DRESS-M-BLK-000002 · sold"),
+		).toBeInTheDocument();
+	});
+
 	it("excludes lines that have already been returned", async () => {
 		hooks.useSaleReturnedQuantities.mockReturnValue({
 			returnedBySaleItemId: new Map([["si-1", 2]]),

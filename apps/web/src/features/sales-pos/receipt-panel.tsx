@@ -139,6 +139,17 @@ export function ReceiptPanel({
 								{item.quantity} × {formatKes(item.unitPriceMinor)} ={" "}
 								{formatKes(item.lineTotalMinor)}
 							</span>
+							{item.units && item.units.length > 0 ? (
+								<span className="text-muted-foreground w-full text-xs">
+									Units:{" "}
+									{item.units
+										.map(
+											(unit) =>
+												`${unit.serial}${unit.releasedAt ? " (returned)" : ""}`,
+										)
+										.join(", ")}
+								</span>
+							) : null}
 						</li>
 					))}
 				</ul>

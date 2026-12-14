@@ -118,6 +118,17 @@ export function SaleDetailDialog({ saleId, onClose }: SaleDetailDialogProps) {
 										{formatVariant(item.sizeSnapshot, item.colourSnapshot)} ·{" "}
 										{item.quantity} × {formatKes(item.unitPriceMinor)}
 									</p>
+									{item.units && item.units.length > 0 ? (
+										<p className="text-muted-foreground text-xs">
+											Units:{" "}
+											{item.units
+												.map(
+													(unit) =>
+														`${unit.serial}${unit.releasedAt ? " (returned)" : ""}`,
+												)
+												.join(", ")}
+										</p>
+									) : null}
 								</li>
 							))}
 						</ul>

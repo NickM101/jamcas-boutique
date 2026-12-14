@@ -22,6 +22,24 @@ export function useSourceProducts(branchId: string | null) {
 	});
 }
 
+/** In-stock serialized units of one variant at the source branch. */
+export function useSourceUnits(
+	branchId: string | null,
+	variantId: string | null,
+) {
+	const trpc = useTRPC();
+	return useQuery({
+		...trpc.inventory.units.queryOptions({
+			branchId: branchId ?? "",
+			variantId: variantId ?? undefined,
+			status: "IN_STOCK",
+			limit: 100,
+			offset: 0,
+		}),
+		enabled: Boolean(branchId) && Boolean(variantId),
+	});
+}
+
 export function useTransfers(status: TransferStatus | "ALL") {
 	const trpc = useTRPC();
 	return useQuery(

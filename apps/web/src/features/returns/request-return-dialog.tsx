@@ -225,6 +225,28 @@ export function RequestReturnDialog({
 													? "Already returned."
 													: `${remaining} available to return.`}
 											</p>
+											{line.units && line.units.length > 0 ? (
+												<div className="text-xs">
+													<p className="text-muted-foreground">Sold units</p>
+													<ul
+														aria-label={`Sold units for ${line.skuSnapshot}`}
+														className="space-y-0.5"
+													>
+														{line.units.map((unit) => (
+															<li key={unit.id} className="font-mono">
+																{unit.serial} ·{" "}
+																{unit.releasedAt
+																	? "already returned"
+																	: unit.status.toLowerCase()}
+															</li>
+														))}
+													</ul>
+													<p className="text-muted-foreground">
+														The exact unit is confirmed when staff receive the
+														return.
+													</p>
+												</div>
+											) : null}
 										</div>
 									</div>
 

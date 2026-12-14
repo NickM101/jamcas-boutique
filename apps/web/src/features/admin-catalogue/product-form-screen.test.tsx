@@ -23,6 +23,12 @@ const hooks = vi.hoisted(() => ({
 	useCreateVariant: vi.fn(),
 	useUpdateVariant: vi.fn(),
 	useSetVariantActive: vi.fn(),
+	useSetVariantTrackingMode: vi.fn(),
+	useVariantUnits: vi.fn(),
+	useReceiveUnits: vi.fn(),
+	useDamageUnit: vi.fn(),
+	useCatalogueBranches: vi.fn(),
+	useCatalogueAccount: vi.fn(),
 	useUploadProductImage: vi.fn(),
 	useReorderProductImages: vi.fn(),
 	useRemoveProductImage: vi.fn(),
@@ -68,6 +74,14 @@ beforeEach(() => {
 	hooks.useCreateVariant.mockReturnValue(mutationStub());
 	hooks.useUpdateVariant.mockReturnValue(mutationStub());
 	hooks.useSetVariantActive.mockReturnValue(mutationStub());
+	hooks.useSetVariantTrackingMode.mockReturnValue(mutationStub());
+	hooks.useVariantUnits.mockReturnValue(queryStub({ items: [], total: 0 }));
+	hooks.useReceiveUnits.mockReturnValue(mutationStub());
+	hooks.useDamageUnit.mockReturnValue(mutationStub());
+	hooks.useCatalogueBranches.mockReturnValue(
+		queryStub([{ id: "b1", name: "Chuka Main" }]),
+	);
+	hooks.useCatalogueAccount.mockReturnValue(queryStub({ roles: [] }));
 	hooks.useUploadProductImage.mockReturnValue(mutationStub());
 	hooks.useReorderProductImages.mockReturnValue(mutationStub());
 	hooks.useRemoveProductImage.mockReturnValue(mutationStub());

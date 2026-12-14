@@ -35,6 +35,7 @@ import {
 	useRejectReturn,
 	useReturnAccount,
 	useReturnDetail,
+	useSaleForReturn,
 } from "./use-returns";
 
 const ACTION_LABELS: Record<StaffAction, string> = {
@@ -80,9 +81,24 @@ export function StaffReturnDialog({
 	const [reason, setReason] = useState("");
 	const [reasonError, setReasonError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [selectedUnits, setSelectedUnits] = useState<Record<string, string[]>>(
+		{},
+	);
+	const [unitsError, setUnitsError] = useState<string | null>(null);
 	const reasonId = useId();
 
 	const detail = detailQuery.data;
+	const sale = useSaleForReturn(detail?.sale.id ?? null);
+	const saleItemsById = new Map(
+		(sale.data?.items ?? []).map((item) => [item.id, item]),
+	);
+
+	/** Units still linked to the sale line: the garments that can come back. */
+	function activeUnitsFor(saleItemId: string) {
+		return (saleItemsById.get(saleItemId)?.units ?? []).filter(
+			(unit) => unit.releasedAt === null,
+		);
+	}
 	const actionPending =
 		approve.isPending ||
 		reject.isPending ||
@@ -105,6 +121,29 @@ export function StaffReturnDialog({
 		setReason("");
 		setReasonError(null);
 		setNotice(null);
+		setSelectedUnits({});
+		setUnitsError(null);
+	}
+
+	function toggleUnit(
+		returnItemId: string,
+		unitId: string,
+		checked: boolean,
+		max: number,
+	) {
+		setUnitsError(null);
+		setSelectedUnits((current) => {
+			const chosen = current[returnItemId] ?? [];
+			if (checked && chosen.length >= max) {
+				return current;
+			}
+			return {
+				...current,
+				[returnItemId]: checked
+					? [...chosen, unitId]
+					: chosen.filter((id) => id !== unitId),
+			};
+		});
 	}
 
 	function startAction(action: StaffAction) {
@@ -120,6 +159,29 @@ export function StaffReturnDialog({
 		if (pendingAction === "reject" && reason.trim() === "") {
 			setReasonError("Enter a reason for rejecting this return.");
 			return;
+		}
+
+		let receiveItems:
+			| Array<{ returnItemId: string; unitIds: string[] }>
+			| undefined;
+		if (pendingAction === "receive") {
+			const next: Array<{ returnItemId: string; unitIds: string[] }> = [];
+			for (const item of detail.items) {
+				const active = activeUnitsFor(item.saleItemId);
+				if (active.length === 0) {
+					continue;
+				}
+				const chosen = selectedUnits[item.id] ?? [];
+				if (chosen.length !== item.quantity) {
+					setUnitsError(
+						`Choose exactly ${item.quantity} unit(s) for ${item.saleItem.skuSnapshot}.`,
+					);
+					return;
+				}
+				next.push({ returnItemId: item.id, unitIds: chosen });
+			}
+			setUnitsError(null);
+			receiveItems = next.length > 0 ? next : undefined;
 		}
 
 		const options = {
@@ -138,7 +200,13 @@ export function StaffReturnDialog({
 				reject.mutate({ returnId: detail.id, reason: reason.trim() }, options);
 				break;
 			case "receive":
-				receive.mutate({ returnId: detail.id }, options);
+				receive.mutate(
+					{
+						returnId: detail.id,
+						...(receiveItems ? { items: receiveItems } : {}),
+					},
+					options,
+				);
 				break;
 			case "complete":
 				complete.mutate({ returnId: detail.id }, options);
@@ -163,6 +231,9 @@ export function StaffReturnDialog({
 			})
 		: [];
 	const refundTotal = detail ? detailRefundTotal(detail) : 0;
+	const hasSerializedUnits = detail
+		? detail.items.some((item) => activeUnitsFor(item.saleItemId).length > 0)
+		: false;
 
 	return (
 		<Dialog
@@ -336,7 +407,7 @@ export function StaffReturnDialog({
 								) : null}
 
 								{pendingAction === "receive" ? (
-									<div className="space-y-1 text-sm">
+									<div className="space-y-2 text-sm">
 										<p className="text-muted-foreground">
 											Confirm the garments have arrived at the branch.
 										</p>
@@ -346,6 +417,88 @@ export function StaffReturnDialog({
 										<p>
 											{`${nonRestockableQuantity(detail.items)} item(s) will not be restocked (damaged or kept out of stock).`}
 										</p>
+
+										{sale.isPending ? (
+											<p className="text-muted-foreground text-xs">
+												Loading sold units…
+											</p>
+										) : sale.error ? (
+											<p className="text-destructive text-xs">
+												{getReturnErrorMessage(sale.error)}
+											</p>
+										) : hasSerializedUnits ? (
+											<div className="space-y-2">
+												<p className="text-muted-foreground text-xs">
+													Choose the physical unit(s) coming back. Each
+													serialized line needs exactly its return quantity.
+												</p>
+												{detail.items.map((item) => {
+													const active = activeUnitsFor(item.saleItemId);
+													if (active.length === 0) {
+														return null;
+													}
+													const chosen = selectedUnits[item.id] ?? [];
+													return (
+														<fieldset
+															key={item.id}
+															className="space-y-1 border p-2"
+														>
+															<legend className="text-xs font-medium">
+																{item.saleItem.skuSnapshot} · choose{" "}
+																{item.quantity} ({chosen.length} selected)
+															</legend>
+															{active.map((unit) => {
+																const checkboxId = `return-unit-${item.id}-${unit.id}`;
+																return (
+																	<label
+																		key={unit.id}
+																		htmlFor={checkboxId}
+																		className="flex min-h-11 items-center gap-2 text-xs"
+																	>
+																		<input
+																			id={checkboxId}
+																			type="checkbox"
+																			checked={chosen.includes(unit.id)}
+																			disabled={
+																				!chosen.includes(unit.id) &&
+																				chosen.length >= item.quantity
+																			}
+																			onChange={(event) =>
+																				toggleUnit(
+																					item.id,
+																					unit.id,
+																					event.target.checked,
+																					item.quantity,
+																				)
+																			}
+																			className="size-4"
+																		/>
+																		<span className="font-mono">
+																			{unit.serial}
+																		</span>
+																		<span className="text-muted-foreground">
+																			{unit.status.toLowerCase()}
+																		</span>
+																	</label>
+																);
+															})}
+															{item.condition === "DAMAGED" ? (
+																<p className="text-destructive text-xs">
+																	Damaged condition: the chosen units are
+																	written off.
+																</p>
+															) : null}
+														</fieldset>
+													);
+												})}
+											</div>
+										) : null}
+
+										{unitsError ? (
+											<p role="alert" className="text-destructive text-xs">
+												{unitsError}
+											</p>
+										) : null}
 									</div>
 								) : null}
 
@@ -414,7 +567,10 @@ export function StaffReturnDialog({
 										}
 										className="min-h-11"
 										onClick={handleConfirm}
-										disabled={actionPending}
+										disabled={
+											actionPending ||
+											(pendingAction === "receive" && sale.isPending)
+										}
 									>
 										{actionPending ? "Saving…" : ACTION_LABELS[pendingAction]}
 									</Button>

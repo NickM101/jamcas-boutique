@@ -90,12 +90,18 @@ describe("ReservationDetailDialog", () => {
 		expect(within(held).getByText("M · Black")).toBeInTheDocument();
 		expect(within(held).getByText("2")).toBeInTheDocument();
 		expect(within(held).getByText("Held")).toBeInTheDocument();
+		expect(
+			within(held).getByText(/JCB-DRESS-M-BLK-000001/),
+		).toBeInTheDocument();
 
 		const released = screen.getByRole("row", { name: /JCB-SHOES-38-TAN/ });
 		expect(within(released).getByText("Chuka Main")).toBeInTheDocument();
 		expect(within(released).getByText("38 · Tan")).toBeInTheDocument();
 		expect(within(released).getByText("1")).toBeInTheDocument();
 		expect(within(released).queryByText("Held")).toBeNull();
+		expect(
+			within(released).getByText(/JCB-SHOES-38-TAN-000001 \(released\)/),
+		).toBeInTheDocument();
 	});
 
 	it("offers every valid action for a confirmed reservation", () => {
