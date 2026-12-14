@@ -148,6 +148,8 @@ export type SaleSnapshot = {
 	totalMinor: number;
 	amountPaidMinor: number;
 	balanceDueMinor: number;
+	/** Priority fitting fee applied as tender to this sale (0 when none). */
+	priorityCreditMinor: number;
 	payments: SalePaymentSnapshot[];
 	/** Stock movements written for this sale (reference_type = SALE). */
 	saleMovements: SaleMovementSnapshot[];
@@ -163,6 +165,7 @@ type SaleRow = {
 	total_minor: string;
 	amount_paid_minor: string;
 	balance_due_minor: string;
+	priority_credit_minor: string;
 };
 
 /** One sale by its customer-facing reference, with payments and movements. */
@@ -173,7 +176,7 @@ export async function saleByReference(
 		const saleResult = await client.query<SaleRow>(
 			`SELECT s.id, s.reference, s.status, s.channel, b.name AS branch_name,
 			        s.subtotal_minor, s.total_minor, s.amount_paid_minor,
-			        s.balance_due_minor
+			        s.balance_due_minor, s.priority_credit_minor
 			   FROM sales s
 			   JOIN branches b ON b.id = s.branch_id
 			  WHERE s.reference = $1`,
@@ -221,6 +224,7 @@ export async function saleByReference(
 			totalMinor: Number(sale.total_minor),
 			amountPaidMinor: Number(sale.amount_paid_minor),
 			balanceDueMinor: Number(sale.balance_due_minor),
+			priorityCreditMinor: Number(sale.priority_credit_minor),
 			payments: paymentsResult.rows.map((payment) => ({
 				method: payment.method,
 				status: payment.status,

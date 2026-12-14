@@ -27,6 +27,10 @@ import { defineConfig, devices } from "@playwright/test";
 //   customer and open a staff context, complete sales and refunds on the
 //   shared customer account, so they run after admin and before
 //   notifications.
+// - priority: the paid priority fitting specs. They book and pay as the
+//   customer, open staff contexts to inspect and convert the fee, and hold
+//   reservation stock, so they run after every project that shares those
+//   resources and before notifications.
 // - notifications: the inbox/bell specs. They act as the same customer as the
 //   reservation, checkout and loyalty projects, so they run after all of them
 //   (and after admin, which mutates the customer's roles and branch settings)
@@ -61,6 +65,7 @@ export default defineConfig({
 				"**/measurements-recs.spec.ts",
 				"**/admin.spec.ts",
 				"**/returns.spec.ts",
+				"**/priority-reservations.spec.ts",
 				"**/notifications.spec.ts",
 				"**/pwa.spec.ts",
 			],
@@ -139,6 +144,21 @@ export default defineConfig({
 			},
 		},
 		{
+			// Paid priority reservations (PR-001/PR-002). It signs in as the
+			// customer and also opens staff contexts, and it books/cancels
+			// reservation stock, so it runs after every project that shares
+			// those sessions and resources. Serial mode inside the spec keeps
+			// the book/pay/cancel/convert steps ordered.
+			name: "priority",
+			testMatch: "**/priority-reservations.spec.ts",
+			dependencies: ["setup", "customer", "returns"],
+			fullyParallel: false,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/customer.json",
+			},
+		},
+		{
 			// Runs after every project that shares the customer session: the
 			// specs assert unread-count deltas on that account. Serial mode
 			// inside the spec keeps the reservation/staff/sale steps ordered.
@@ -152,6 +172,7 @@ export default defineConfig({
 				"measurements",
 				"admin",
 				"returns",
+				"priority",
 			],
 			fullyParallel: false,
 			use: { ...devices["Desktop Chrome"] },
