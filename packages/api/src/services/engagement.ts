@@ -7,14 +7,30 @@ import {
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
 import { customerProfiles } from "@jamcas-boutique/db/schema/customers";
-import { customerEvents } from "@jamcas-boutique/db/schema/engagement";
+import {
+	customerEvents,
+	productRecommendations,
+	recommendationRuns,
+} from "@jamcas-boutique/db/schema/engagement";
 import { inventory } from "@jamcas-boutique/db/schema/inventory";
 import {
 	reservationItems,
 	reservations,
 } from "@jamcas-boutique/db/schema/reservations";
 import { saleItems, sales } from "@jamcas-boutique/db/schema/sales";
-import { and, asc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gt,
+	gte,
+	inArray,
+	isNotNull,
+	lt,
+	lte,
+	sql,
+} from "drizzle-orm";
 
 import {
 	findCustomerProfile,
@@ -76,6 +92,21 @@ const RETENTION_DAYS = 90;
 const RECOMMENDATION_WINDOW_DAYS = 90;
 const DAY_MS = 86_400_000;
 
+/**
+ * Bump whenever scoring or reason text changes (E-004). Persisted runs with a
+ * different version are ignored, so the next read recomputes them.
+ */
+export const ALGORITHM_VERSION = "recommendations-v1";
+
+/** How long a persisted run is reused before it is recomputed. */
+const RECOMMENDATION_TTL_MS = DAY_MS;
+
+/** The router accepts at most this many; runs store this many for reuse. */
+const MAX_RECOMMENDATIONS = 20;
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type QueryExecutor = Database | Transaction;
+
 /** Trim, lowercase, collapse whitespace and cap at the column limit. */
 export function normalizeSearchTerm(term: string): string {
 	return term.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
@@ -119,6 +150,32 @@ async function assertReferencedEntities(
 }
 
 /**
+ * Serialise run creation with invalidation for one customer. Released at
+ * commit/rollback, so a recompute cannot persist a run from stale events.
+ */
+async function lockRecommendationRuns(
+	tx: Transaction,
+	customerProfileId: string,
+): Promise<void> {
+	await tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext('recommendation-run'), hashtext(${customerProfileId}))`,
+	);
+}
+
+/**
+ * Drop a customer's persisted runs so the next read recomputes (E-004).
+ * Callers hold the per-customer advisory lock inside a transaction.
+ */
+async function invalidateRecommendationRuns(
+	tx: Transaction,
+	customerProfileId: string,
+): Promise<void> {
+	await tx
+		.delete(recommendationRuns)
+		.where(eq(recommendationRuns.customerProfileId, customerProfileId));
+}
+
+/**
  * Record one event for a signed-in customer. Returns `recorded: false` (never
  * an error) when the customer has opted out, so the UI can stay silent.
  */
@@ -148,13 +205,17 @@ export async function record(
 		throw new ServiceError("BAD_REQUEST", "A search term is required");
 	}
 
-	await db.insert(customerEvents).values({
-		customerProfileId: profile.id,
-		eventType: input.eventType,
-		productId: input.productId ?? null,
-		categoryId: input.categoryId ?? null,
-		occasionId: input.occasionId ?? null,
-		searchTerm,
+	await db.transaction(async (tx) => {
+		await lockRecommendationRuns(tx, profile.id);
+		await tx.insert(customerEvents).values({
+			customerProfileId: profile.id,
+			eventType: input.eventType,
+			productId: input.productId ?? null,
+			categoryId: input.categoryId ?? null,
+			occasionId: input.occasionId ?? null,
+			searchTerm,
+		});
+		await invalidateRecommendationRuns(tx, profile.id);
 	});
 
 	return { recorded: true };
@@ -176,9 +237,13 @@ export async function recordForProfile(
 		return false;
 	}
 
-	await db.insert(customerEvents).values({
-		customerProfileId: input.customerProfileId,
-		eventType: input.eventType,
+	await db.transaction(async (tx) => {
+		await lockRecommendationRuns(tx, input.customerProfileId);
+		await tx.insert(customerEvents).values({
+			customerProfileId: input.customerProfileId,
+			eventType: input.eventType,
+		});
+		await invalidateRecommendationRuns(tx, input.customerProfileId);
 	});
 	return true;
 }
@@ -218,6 +283,7 @@ export async function setConsent(
 ): Promise<Consent> {
 	return await db.transaction(async (tx) => {
 		const profile = await getOrCreateCustomerProfile(tx, input.userId);
+		await lockRecommendationRuns(tx, profile.id);
 		await tx
 			.update(customerProfiles)
 			.set({ engagementOptOut: input.optOut })
@@ -227,6 +293,8 @@ export async function setConsent(
 				.delete(customerEvents)
 				.where(eq(customerEvents.customerProfileId, profile.id));
 		}
+		// Consent changes alter what may be recommended, so cached runs go too.
+		await invalidateRecommendationRuns(tx, profile.id);
 		return { optOut: input.optOut };
 	});
 }
@@ -277,26 +345,38 @@ function addWeight(map: Map<string, number>, key: string, weight: number) {
 	map.set(key, (map.get(key) ?? 0) + weight);
 }
 
+/** Scored row kept internally; the score is persisted, never returned. */
+type ScoredRecommendation = {
+	product: typeof products.$inferSelect;
+	score: number;
+	reason: string;
+};
+
+function toRecommendation(entry: ScoredRecommendation): Recommendation {
+	return {
+		productId: entry.product.id,
+		name: entry.product.name,
+		styleNumber: entry.product.styleNumber,
+		slug: entry.product.slug,
+		priceMinor: entry.product.basePriceMinor,
+		reason: entry.reason,
+	};
+}
+
 /**
- * Explainable, rule-based recommendations (E-004).
+ * Explainable, rule-based recommendation scoring (E-004).
  *
  * Signals: the last 90 days of engagement events, reservations and paid sale
  * items. Candidates are active products with available stock across branches
  * (on hand minus reserved). Purchased products are excluded, and every result
  * carries a human-readable reason. Ordering is deterministic: score, name, id.
  */
-export async function getRecommendations(
-	db: Database,
-	input: { userId: string; limit?: number },
-): Promise<Recommendation[]> {
-	const limit = input.limit ?? 6;
-	if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
-		throw new ServiceError("BAD_REQUEST", "Limit must be between 1 and 20");
-	}
-
-	const now = new Date();
+async function computeRecommendations(
+	db: QueryExecutor,
+	input: { profileId: string | null; limit: number; now: Date },
+): Promise<ScoredRecommendation[]> {
+	const now = input.now;
 	const since = new Date(now.getTime() - RECOMMENDATION_WINDOW_DAYS * DAY_MS);
-	const profile = await findCustomerProfile(db, input.userId);
 
 	const productViewWeights = new Map<string, number>();
 	const occasionViewWeights = new Map<string, number>();
@@ -305,13 +385,13 @@ export async function getRecommendations(
 	const reservedProductIds = new Set<string>();
 	const purchasedProductIds = new Set<string>();
 
-	if (profile) {
+	if (input.profileId) {
 		const events = await db
 			.select()
 			.from(customerEvents)
 			.where(
 				and(
-					eq(customerEvents.customerProfileId, profile.id),
+					eq(customerEvents.customerProfileId, input.profileId),
 					gte(customerEvents.createdAt, since),
 				),
 			)
@@ -343,7 +423,7 @@ export async function getRecommendations(
 			)
 			.where(
 				and(
-					eq(reservations.customerProfileId, profile.id),
+					eq(reservations.customerProfileId, input.profileId),
 					gte(reservations.createdAt, since),
 				),
 			);
@@ -358,7 +438,7 @@ export async function getRecommendations(
 			.innerJoin(productVariants, eq(productVariants.id, saleItems.variantId))
 			.where(
 				and(
-					eq(sales.customerProfileId, profile.id),
+					eq(sales.customerProfileId, input.profileId),
 					inArray(sales.status, ["PAID", "COMPLETED"]),
 					gte(sales.createdAt, since),
 				),
@@ -526,12 +606,171 @@ export async function getRecommendations(
 			a.product.id.localeCompare(b.product.id),
 	);
 
-	return scored.slice(0, limit).map(({ product, reason }) => ({
-		productId: product.id,
-		name: product.name,
-		styleNumber: product.styleNumber,
-		slug: product.slug,
-		priceMinor: product.basePriceMinor,
-		reason,
-	}));
+	return scored.slice(0, input.limit);
+}
+
+type PersistedRecommendationRun = {
+	runId: string;
+	rows: Recommendation[];
+};
+
+/** Newest unexpired run for the customer with the current algorithm version. */
+async function findPersistedRun(
+	db: QueryExecutor,
+	input: { customerProfileId: string; now: Date },
+): Promise<PersistedRecommendationRun | null> {
+	const [run] = await db
+		.select({ id: recommendationRuns.id })
+		.from(recommendationRuns)
+		.where(
+			and(
+				eq(recommendationRuns.customerProfileId, input.customerProfileId),
+				eq(recommendationRuns.algorithmVersion, ALGORITHM_VERSION),
+				gt(recommendationRuns.expiresAt, input.now),
+			),
+		)
+		.orderBy(desc(recommendationRuns.generatedAt), desc(recommendationRuns.id))
+		.limit(1);
+	if (!run) {
+		return null;
+	}
+
+	const rows = await db
+		.select({
+			productId: products.id,
+			name: products.name,
+			styleNumber: products.styleNumber,
+			slug: products.slug,
+			priceMinor: products.basePriceMinor,
+			reason: productRecommendations.reason,
+		})
+		.from(productRecommendations)
+		.innerJoin(products, eq(products.id, productRecommendations.productId))
+		.where(eq(productRecommendations.runId, run.id))
+		.orderBy(asc(productRecommendations.rank));
+
+	return { runId: run.id, rows };
+}
+
+/**
+ * Recommendations for the signed-in customer (E-004).
+ *
+ * A persisted run is reused for 24 hours. Recording an event, changing consent
+ * or recording a reservation/sale event deletes the customer's runs, and a
+ * scoring change bumps ALGORITHM_VERSION, so a cache hit keeps the exact
+ * reasons that were shown. Recomputing takes a per-customer advisory lock: a
+ * duplicate run would be harmless but wasteful.
+ */
+export async function getRecommendations(
+	db: Database,
+	input: { userId: string; limit?: number },
+): Promise<Recommendation[]> {
+	const limit = input.limit ?? 6;
+	if (!Number.isInteger(limit) || limit < 1 || limit > MAX_RECOMMENDATIONS) {
+		throw new ServiceError("BAD_REQUEST", "Limit must be between 1 and 20");
+	}
+
+	const now = new Date();
+	const profile = await findCustomerProfile(db, input.userId);
+
+	// No profile yet means nothing to attribute a run to; compute uncached.
+	if (!profile) {
+		const scored = await computeRecommendations(db, {
+			profileId: null,
+			limit,
+			now,
+		});
+		return scored.map(toRecommendation);
+	}
+
+	const cached = await findPersistedRun(db, {
+		customerProfileId: profile.id,
+		now,
+	});
+	if (cached && cached.rows.length > 0) {
+		return cached.rows.slice(0, limit);
+	}
+
+	return await db.transaction(async (tx) => {
+		await lockRecommendationRuns(tx, profile.id);
+
+		// Another request may have persisted a run while we waited for the lock.
+		const fresh = await findPersistedRun(tx, {
+			customerProfileId: profile.id,
+			now,
+		});
+		if (fresh && fresh.rows.length > 0) {
+			return fresh.rows.slice(0, limit);
+		}
+
+		// A zero-row run means nothing was recommendable when it was computed
+		// (e.g. the catalogue sold out). Stock may be back, so recompute now and
+		// replace the stale run; if it is still empty the next read retries.
+		if (fresh) {
+			await tx
+				.delete(recommendationRuns)
+				.where(eq(recommendationRuns.id, fresh.runId));
+		}
+
+		const scored = await computeRecommendations(tx, {
+			profileId: profile.id,
+			limit: MAX_RECOMMENDATIONS,
+			now,
+		});
+		const [run] = await tx
+			.insert(recommendationRuns)
+			.values({
+				customerProfileId: profile.id,
+				algorithmVersion: ALGORITHM_VERSION,
+				generatedAt: now,
+				expiresAt: new Date(now.getTime() + RECOMMENDATION_TTL_MS),
+			})
+			.returning({ id: recommendationRuns.id });
+		if (!run) {
+			throw new Error("Failed to persist the recommendation run");
+		}
+		if (scored.length > 0) {
+			await tx.insert(productRecommendations).values(
+				scored.map((entry, index) => ({
+					runId: run.id,
+					productId: entry.product.id,
+					score: entry.score,
+					reason: entry.reason,
+					rank: index + 1,
+				})),
+			);
+		}
+
+		return scored.slice(0, limit).map(toRecommendation);
+	});
+}
+
+/**
+ * Delete expired recommendation runs in batches; their product rows cascade
+ * (E-004). Safe to run repeatedly and concurrently.
+ */
+export async function cleanupRecommendationRuns(
+	db: Database,
+	options: { now?: Date; batchSize?: number } = {},
+): Promise<number> {
+	const batchSize = options.batchSize ?? 5000;
+	if (!Number.isInteger(batchSize) || batchSize < 1) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"Batch size must be a positive integer",
+		);
+	}
+	const now = options.now ?? new Date();
+
+	const expired = db
+		.select({ id: recommendationRuns.id })
+		.from(recommendationRuns)
+		.where(lte(recommendationRuns.expiresAt, now))
+		.limit(batchSize);
+
+	const deleted = await db
+		.delete(recommendationRuns)
+		.where(inArray(recommendationRuns.id, expired))
+		.returning({ id: recommendationRuns.id });
+	return deleted.length;
 }

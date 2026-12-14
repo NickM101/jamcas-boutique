@@ -22,7 +22,11 @@ import {
 	customerMeasurementProfiles,
 	customerProfiles,
 } from "./schema/customers";
-import { customerEvents } from "./schema/engagement";
+import {
+	customerEvents,
+	productRecommendations,
+	recommendationRuns,
+} from "./schema/engagement";
 import {
 	inventory,
 	stockMovements,
@@ -103,6 +107,8 @@ beforeEach(async () => {
 			"reservation_items",
 			"reservations",
 			"appointments",
+			"product_recommendations",
+			"recommendation_runs",
 			"customer_events",
 			"customer_measurement_profiles",
 			"customer_profiles",
@@ -150,6 +156,8 @@ afterAll(async () => {
 			"reservation_items",
 			"reservations",
 			"appointments",
+			"product_recommendations",
+			"recommendation_runs",
 			"customer_events",
 			"customer_measurement_profiles",
 			"customer_profiles",
@@ -928,6 +936,196 @@ describe("engagement event constraints", () => {
 			.where(eq(customerEvents.customerProfileId, profile.id));
 		expect(measurements?.total).toBe(0);
 		expect(events?.total).toBe(0);
+	});
+});
+
+describe("recommendation run constraints", () => {
+	async function createRecommendationFixture() {
+		const { profile } = await createProfileFixture();
+		const { product } = await createCatalogueFixture();
+		const otherProduct = one(
+			await db
+				.insert(products)
+				.values({
+					styleNumber: "STY-002",
+					slug: "second-dress",
+					name: "Second Dress",
+					categoryId: product.categoryId,
+					basePriceMinor: 500,
+				})
+				.returning(),
+		);
+		const run = one(
+			await db
+				.insert(recommendationRuns)
+				.values({
+					customerProfileId: profile.id,
+					algorithmVersion: "test-v1",
+					generatedAt: new Date("2026-12-15T09:00:00Z"),
+					expiresAt: new Date("2026-12-16T09:00:00Z"),
+				})
+				.returning(),
+		);
+		return { profile, product, otherProduct, run };
+	}
+
+	test("rejects a run whose expiry is not after its generation time", async () => {
+		const { profile } = await createProfileFixture();
+		const generatedAt = new Date("2026-12-15T09:00:00Z");
+
+		await expectDbError(
+			() =>
+				db
+					.insert(recommendationRuns)
+					.values({
+						customerProfileId: profile.id,
+						algorithmVersion: "test-v1",
+						generatedAt,
+						expiresAt: generatedAt,
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "recommendation_runs_expiry_check",
+			},
+		);
+	});
+
+	test("rejects duplicate products, duplicate ranks, non-positive ranks and empty reasons", async () => {
+		const { product, otherProduct, run } = await createRecommendationFixture();
+		const base = {
+			runId: run.id,
+			productId: product.id,
+			score: 10,
+			reason: "Because you viewed this style",
+			rank: 1,
+		};
+		await db.insert(productRecommendations).values(base);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(productRecommendations)
+					.values({ ...base, rank: 2 })
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "product_recommendations_run_product_key",
+			},
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(productRecommendations)
+					.values({ ...base, productId: otherProduct.id })
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "product_recommendations_run_rank_key",
+			},
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(productRecommendations)
+					.values({
+						...base,
+						productId: otherProduct.id,
+						rank: 0,
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "product_recommendations_rank_check",
+			},
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(productRecommendations)
+					.values({
+						...base,
+						productId: otherProduct.id,
+						rank: 2,
+						reason: "   ",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "product_recommendations_reason_check",
+			},
+		);
+	});
+
+	test("cascades product rows when the run or profile is deleted", async () => {
+		const { profile, product, run } = await createRecommendationFixture();
+		await db.insert(productRecommendations).values({
+			runId: run.id,
+			productId: product.id,
+			score: 10,
+			reason: "Popular right now",
+			rank: 1,
+		});
+
+		await db
+			.delete(recommendationRuns)
+			.where(eq(recommendationRuns.id, run.id));
+		const [afterRunDelete] = await db
+			.select({ total: count() })
+			.from(productRecommendations)
+			.where(eq(productRecommendations.runId, run.id));
+		expect(afterRunDelete?.total).toBe(0);
+
+		const secondRun = one(
+			await db
+				.insert(recommendationRuns)
+				.values({
+					customerProfileId: profile.id,
+					algorithmVersion: "test-v1",
+					expiresAt: new Date("2026-12-16T09:00:00Z"),
+				})
+				.returning(),
+		);
+		await db.insert(productRecommendations).values({
+			runId: secondRun.id,
+			productId: product.id,
+			score: 5,
+			reason: "Popular right now",
+			rank: 1,
+		});
+
+		await db
+			.delete(customerProfiles)
+			.where(eq(customerProfiles.id, profile.id));
+		const [runs] = await db
+			.select({ total: count() })
+			.from(recommendationRuns)
+			.where(eq(recommendationRuns.customerProfileId, profile.id));
+		const [rows] = await db
+			.select({ total: count() })
+			.from(productRecommendations)
+			.where(eq(productRecommendations.runId, secondRun.id));
+		expect(runs?.total).toBe(0);
+		expect(rows?.total).toBe(0);
+	});
+
+	test("restricts deleting a product referenced by a recommendation", async () => {
+		const { product, run } = await createRecommendationFixture();
+		await db.insert(productRecommendations).values({
+			runId: run.id,
+			productId: product.id,
+			score: 10,
+			reason: "Popular right now",
+			rank: 1,
+		});
+
+		await expectDbError(
+			() => db.delete(products).where(eq(products.id, product.id)),
+			{ errno: "23001" },
+		);
 	});
 });
 

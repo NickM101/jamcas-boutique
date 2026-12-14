@@ -8,11 +8,21 @@ import {
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
 import { customerProfiles } from "@jamcas-boutique/db/schema/customers";
-import { customerEvents } from "@jamcas-boutique/db/schema/engagement";
+import {
+	customerEvents,
+	productRecommendations,
+	recommendationRuns,
+} from "@jamcas-boutique/db/schema/engagement";
 import { inventory } from "@jamcas-boutique/db/schema/inventory";
 import { and, asc, eq } from "drizzle-orm";
 
-import { cleanupEvents, getRecommendations } from "./services/engagement";
+import {
+	ALGORITHM_VERSION,
+	cleanupEvents,
+	cleanupRecommendationRuns,
+	getRecommendations,
+	recordForProfile,
+} from "./services/engagement";
 import { createPosSale } from "./services/sales";
 import {
 	createBranch,
@@ -109,6 +119,13 @@ async function createProduct(
 			.values({ productId: product.id, occasionId: f.occasion.id });
 	}
 	return { product, variant };
+}
+
+/** A signed-in customer whose profile already exists, so runs can persist. */
+async function createCustomerWithProfile() {
+	const customer = await createCustomer(db);
+	await db.insert(customerProfiles).values({ userId: customer.userId });
+	return customer;
 }
 
 async function profileIdFor(userId: string) {
@@ -374,5 +391,211 @@ describe("recommendations", () => {
 		await caller.measurements.create({ bustCm: 90, waistCm: 70 });
 
 		expect(await caller.engagement.recommendations({})).toEqual(before);
+	});
+});
+
+describe("recommendation runs", () => {
+	test("computes once, persists the ranked rows and reuses the run", async () => {
+		const f = await fixture();
+		await createProduct(f, { name: "Cached Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		const first = await caller.engagement.recommendations({});
+		expect(first).toHaveLength(1);
+
+		const runs = await db.select().from(recommendationRuns);
+		expect(runs).toHaveLength(1);
+		expect(runs[0]?.algorithmVersion).toBe(ALGORITHM_VERSION);
+
+		const stored = await db
+			.select()
+			.from(productRecommendations)
+			.orderBy(asc(productRecommendations.rank));
+		expect(stored.map((row) => row.rank)).toEqual([1]);
+		expect(stored.map((row) => row.reason)).toEqual(
+			first.map((row) => row.reason),
+		);
+
+		const second = await caller.engagement.recommendations({});
+		expect(second).toEqual(first);
+		const runsAfter = await db.select().from(recommendationRuns);
+		expect(runsAfter).toHaveLength(1);
+		expect(runsAfter[0]?.id).toBe(runs[0]?.id);
+	});
+
+	test("recomputes when the persisted run has expired", async () => {
+		const f = await fixture();
+		await createProduct(f, { name: "Expiring Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		const first = await caller.engagement.recommendations({});
+		const [run] = await db.select().from(recommendationRuns);
+		if (!run) throw new Error("Expected a recommendation run");
+		await db
+			.update(recommendationRuns)
+			.set({
+				generatedAt: new Date(Date.now() - 2000),
+				expiresAt: new Date(Date.now() - 1000),
+			})
+			.where(eq(recommendationRuns.id, run.id));
+
+		const second = await caller.engagement.recommendations({});
+		expect(second).toEqual(first);
+		const runs = await db.select().from(recommendationRuns);
+		expect(runs).toHaveLength(2);
+		expect(runs.some((row) => row.id !== run.id)).toBe(true);
+	});
+
+	test("a new engagement event invalidates the cached run", async () => {
+		const f = await fixture();
+		const { product } = await createProduct(f, { name: "Viewed Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		await caller.engagement.recommendations({});
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+
+		await caller.engagement.record({
+			eventType: "PRODUCT_VIEW",
+			productId: product.id,
+		});
+		expect(await db.select().from(recommendationRuns)).toHaveLength(0);
+		expect(await db.select().from(productRecommendations)).toHaveLength(0);
+
+		await caller.engagement.recommendations({});
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+	});
+
+	test("a different algorithm version forces a recompute", async () => {
+		const f = await fixture();
+		await createProduct(f, { name: "Versioned Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		const first = await caller.engagement.recommendations({});
+		const [run] = await db.select().from(recommendationRuns);
+		if (!run) throw new Error("Expected a recommendation run");
+		await db
+			.update(recommendationRuns)
+			.set({ algorithmVersion: "recommendations-old" })
+			.where(eq(recommendationRuns.id, run.id));
+
+		const second = await caller.engagement.recommendations({});
+		expect(second).toEqual(first);
+		expect(await db.select().from(recommendationRuns)).toHaveLength(2);
+	});
+
+	test("cleanup deletes only expired runs and cascades their rows", async () => {
+		const f = await fixture();
+		await createProduct(f, { name: "Cleanup Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		await caller.engagement.recommendations({});
+		const [expired] = await db.select().from(recommendationRuns);
+		if (!expired) throw new Error("Expected a recommendation run");
+		await db
+			.update(recommendationRuns)
+			.set({
+				generatedAt: new Date(Date.now() - 2000),
+				expiresAt: new Date(Date.now() - 1000),
+			})
+			.where(eq(recommendationRuns.id, expired.id));
+		await caller.engagement.recommendations({});
+
+		expect(await db.select().from(recommendationRuns)).toHaveLength(2);
+		const expiredRows = await db
+			.select()
+			.from(productRecommendations)
+			.where(eq(productRecommendations.runId, expired.id));
+		expect(expiredRows.length).toBeGreaterThan(0);
+
+		expect(await cleanupRecommendationRuns(db, { now: new Date() })).toBe(1);
+
+		const remaining = await db.select().from(recommendationRuns);
+		expect(remaining).toHaveLength(1);
+		expect(remaining[0]?.id).not.toBe(expired.id);
+		const remainingRows = await db.select().from(productRecommendations);
+		expect(remainingRows.length).toBeGreaterThan(0);
+		expect(remainingRows.every((row) => row.runId === remaining[0]?.id)).toBe(
+			true,
+		);
+	});
+
+	test("recomputes a zero-row run when stock returns", async () => {
+		const f = await fixture();
+		const { product, variant } = await createProduct(f, {
+			name: "Sold Out Dress",
+			stock: 0,
+		});
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		expect(await caller.engagement.recommendations({})).toEqual([]);
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+		expect(await db.select().from(productRecommendations)).toHaveLength(0);
+
+		await db
+			.update(inventory)
+			.set({ quantityOnHand: 5 })
+			.where(eq(inventory.variantId, variant.id));
+
+		const recommendations = await caller.engagement.recommendations({});
+		expect(recommendations.map((row) => row.productId)).toEqual([product.id]);
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+		expect(await db.select().from(productRecommendations)).toHaveLength(1);
+	});
+
+	test("reservation events and consent changes invalidate cached runs", async () => {
+		const f = await fixture();
+		await createProduct(f, { name: "Event Dress" });
+		const customer = await createCustomerWithProfile();
+		const caller = createCaller(db, customer.session);
+
+		await caller.engagement.recommendations({});
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+
+		const profileId = await profileIdFor(customer.userId);
+		expect(
+			await recordForProfile(db, {
+				customerProfileId: profileId,
+				eventType: "RESERVATION_CREATED",
+			}),
+		).toBe(true);
+		expect(await db.select().from(recommendationRuns)).toHaveLength(0);
+
+		await caller.engagement.recommendations({});
+		expect(await db.select().from(recommendationRuns)).toHaveLength(1);
+
+		await caller.engagement.setConsent({ optOut: true });
+		expect(await db.select().from(recommendationRuns)).toHaveLength(0);
+	});
+
+	test("returns the stored reason verbatim on a cache hit", async () => {
+		const f = await fixture();
+		const { product, variant } = await createProduct(f, {
+			name: "Reason Dress",
+		});
+		const customer = await createCustomer(db);
+		const caller = createCaller(db, customer.session);
+
+		await caller.engagement.record({
+			eventType: "PRODUCT_VIEW",
+			productId: product.id,
+		});
+		const first = await caller.engagement.recommendations({});
+		expect(first[0]?.reason).toBe("Because you viewed this style");
+
+		// A fresh computation would drop the product; the cached run must not.
+		await db
+			.update(inventory)
+			.set({ quantityOnHand: 0 })
+			.where(eq(inventory.variantId, variant.id));
+
+		const second = await caller.engagement.recommendations({});
+		expect(second).toEqual(first);
+		expect(second[0]?.reason).toBe("Because you viewed this style");
 	});
 });

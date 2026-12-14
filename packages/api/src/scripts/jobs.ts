@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 import { createDb } from "@jamcas-boutique/db";
 
-import { cleanupEvents } from "../services/engagement";
+import {
+	cleanupEvents,
+	cleanupRecommendationRuns,
+} from "../services/engagement";
 import { getNotificationProvider } from "../services/notification-provider";
 import {
 	cleanupNotifications,
@@ -126,6 +129,10 @@ async function main(): Promise<void> {
 			{
 				name: "engagement-cleanup",
 				run: () => cleanupEvents(db),
+			},
+			{
+				name: "recommendation-run-cleanup",
+				run: () => cleanupRecommendationRuns(db),
 			},
 			{
 				name: "notification-cleanup",
