@@ -1,6 +1,7 @@
 import { authedProcedure, publicProcedure, router } from "../index";
 import { catalogueRouter } from "./catalogue";
 import { inventoryRouter } from "./inventory";
+import { reservationsRouter } from "./reservations";
 import { transfersRouter } from "./transfers";
 
 export const appRouter = router({
@@ -16,6 +17,7 @@ export const appRouter = router({
 	}),
 	catalogue: catalogueRouter,
 	inventory: inventoryRouter,
+	reservations: reservationsRouter,
 	transfers: transfersRouter,
 });
 export type AppRouter = typeof appRouter;

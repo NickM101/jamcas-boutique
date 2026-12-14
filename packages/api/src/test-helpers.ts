@@ -5,7 +5,11 @@ import { join } from "node:path";
 import type { Session } from "@jamcas-boutique/auth";
 import { createDb, type Database } from "@jamcas-boutique/db";
 import { user } from "@jamcas-boutique/db/schema/auth";
-import { branches, userRoles } from "@jamcas-boutique/db/schema/branches";
+import {
+	branches,
+	branchSettings,
+	userRoles,
+} from "@jamcas-boutique/db/schema/branches";
 import { sql } from "drizzle-orm";
 
 import type { StaffRole } from "./authz";
@@ -51,6 +55,13 @@ export function createTestDb(): Database {
 export async function resetDatabase(db: Database) {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"reservation_status_history",
+			"reservation_allocations",
+			"reservation_items",
+			"reservations",
+			"appointments",
+			"customer_profiles",
+			"branch_settings",
 			"stock_transfer_items",
 			"stock_transfers",
 			"stock_movements",
@@ -110,6 +121,46 @@ export function one<T>(rows: readonly T[]): T {
 
 export async function createBranch(db: Database, name: string) {
 	return one(await db.insert(branches).values({ name }).returning());
+}
+
+/** Branch operating configuration with the documented defaults (R-001). */
+export async function createBranchSettings(
+	db: Database,
+	branchId: string,
+	overrides: Partial<typeof branchSettings.$inferInsert> = {},
+) {
+	return one(
+		await db
+			.insert(branchSettings)
+			.values({
+				branchId,
+				timezone: "Africa/Nairobi",
+				openingTime: "09:00",
+				closingTime: "18:00",
+				closedWeekdays: [0],
+				appointmentSlotMinutes: 45,
+				fittingCapacity: 2,
+				holdGraceMinutes: 30,
+				pendingExpiryHours: 24,
+				requiresReservationConfirmation: false,
+				...overrides,
+			})
+			.returning(),
+	);
+}
+
+/** Better Auth user for customer flows (profile rows are created by services). */
+export async function createCustomer(
+	db: Database,
+	input: { fullName?: string; userId?: string } = {},
+) {
+	const userId = input.userId ?? `customer-${randomUUID()}`;
+	await db.insert(user).values({
+		id: userId,
+		name: input.fullName ?? `Customer ${userId.slice(-6)}`,
+		email: `${userId}@example.com`,
+	});
+	return { userId, session: testSession(userId) };
 }
 
 /** Insert a Better Auth user plus a user_roles assignment. */
