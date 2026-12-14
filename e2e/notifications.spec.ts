@@ -91,6 +91,13 @@ async function waitForAvailability(page: Page): Promise<AvailabilityState> {
 
 /** Book the first free slot 10-40 days out and return the reservation reference. */
 async function bookFitting(page: Page): Promise<string> {
+	// The dev database persists: earlier reservations may hold all seeded stock
+	// for this variant, so top it up (audited RECEIPT) before booking.
+	await ensureAvailableStock({
+		sku: "JB-DR-001-S-EMR",
+		branchName: MAIN_BRANCH,
+		minimum: 1,
+	});
 	await page.goto(`/products/${STYLE_NUMBER}`);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
 
@@ -194,7 +201,8 @@ async function placeOrder(page: Page): Promise<string> {
 /* ------------------------------------------------------------------ */
 
 function bell(page: Page): Locator {
-	return page.getByRole("link", { name: /^Notifications/ });
+	// Scope to the header: the inbox page also has a "Notifications" tab link.
+	return page.locator("header").getByRole("link", { name: /^Notifications/ });
 }
 
 /** Unread count from the bell's accessible label ("Notifications, 3 unread"). */
