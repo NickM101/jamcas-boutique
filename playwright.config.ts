@@ -10,6 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
 // - staff: authenticated staff specs, depends on setup and reuses the saved
 //   staff storageState. staff-auth.spec.ts overrides it per describe block for
 //   the unauthenticated and non-staff cases.
+// - reservations: the two-actor reservation lifecycle spec. It depends on
+//   setup because it needs both saved sessions; the spec itself switches
+//   between the customer storageState and a second staff browser context.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -28,7 +31,7 @@ export default defineConfig({
 		},
 		{
 			name: "chromium",
-			testIgnore: "**/staff-*.spec.ts",
+			testIgnore: ["**/staff-*.spec.ts", "**/reservation-lifecycle.spec.ts"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
@@ -39,6 +42,12 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				storageState: "e2e/.auth/staff.json",
 			},
+		},
+		{
+			name: "reservations",
+			testMatch: "**/reservation-lifecycle.spec.ts",
+			dependencies: ["setup"],
+			use: { ...devices["Desktop Chrome"] },
 		},
 	],
 	webServer: [

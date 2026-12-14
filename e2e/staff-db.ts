@@ -36,6 +36,40 @@ export function resolveDatabaseUrl(): string {
 	);
 }
 
+/**
+ * Current `inventory.quantity_reserved` for one variant at one branch.
+ *
+ * Reservation specs use this to prove that booking, cancelling and completing
+ * keep the reserved projection in sync (the staff inventory screen is asserted
+ * separately where practical).
+ */
+export async function reservedQuantity(input: {
+	sku: string;
+	branchName: string;
+}): Promise<number> {
+	const client = new Client({ connectionString: resolveDatabaseUrl() });
+	await client.connect();
+	try {
+		const result = await client.query<{ quantity_reserved: number }>(
+			`SELECT i.quantity_reserved
+			   FROM inventory i
+			   JOIN product_variants v ON v.id = i.variant_id
+			   JOIN branches b ON b.id = i.branch_id
+			  WHERE v.sku = $1 AND b.name = $2`,
+			[input.sku, input.branchName],
+		);
+		const value = result.rows[0]?.quantity_reserved;
+		if (value === undefined) {
+			throw new Error(
+				`E2E: no inventory row for ${input.sku} at ${input.branchName}`,
+			);
+		}
+		return value;
+	} finally {
+		await client.end();
+	}
+}
+
 type StaffRole = "OWNER" | "MANAGER" | "INVENTORY" | "SALES";
 
 /**
