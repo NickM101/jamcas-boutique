@@ -56,6 +56,21 @@ reservations slices.
 | R-005 | Reservations require a signed-in customer and reference a minimal customer_profiles row; guest/phone reservations are deferred. | Confirmed |
 | R-006 | Reservation lifecycle: CONFIRMED by default (confirmation workflow off), READY -> COMPLETED or NO_SHOW; CANCELLED/EXPIRED release stock exactly once. Expiry is an idempotent service + script with cron wiring later. | Confirmed |
 
+Sales + payments slice decisions. Proposed defaults for open questions 10-14;
+the owner has not confirmed them yet.
+
+| ID    | Decision                                                                                                                                                                                                                                                                                           | Status           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| S-001 | Online orders are confirmed only after full payment. Deposits and partial payments are recorded at POS in MVP; an online checkout always pays the full total.                                                                                                                                      | Proposed default |
+| S-002 | A sale may have multiple payments. `sales.amount_paid_minor` is a stored projection maintained in the same transaction as successful payment rows, and `balance_due_minor` is a generated column. Overpayment is rejected by a database check. No customer credit or due dates in MVP.             | Proposed default |
+| S-003 | POS payment methods at launch are CASH and MPESA, recorded by staff. Online payments go through Paystack (D-025), which may present card or M-Pesa. A POS sale may be split across several CASH/MPESA payment rows (Q14).                                                                          | Proposed default |
+| S-004 | Refunds, exchanges and M-Pesa reversals are deferred with P-005. Payment events and payments are never edited or deleted; a future return slice adds compensating rows.                                                                                                                            | Proposed default |
+| S-005 | Sale lifecycle: PENDING_PAYMENT -> PAID -> COMPLETED, plus CANCELLED and EXPIRED. A POS sale is created, paid and completed in one transaction. An online sale holds stock while PENDING_PAYMENT, expires after a configurable hold (default 30 minutes), and is completed by staff at collection. | Proposed default |
+| S-006 | Online stock holds reuse `inventory.quantity_reserved`, like reservations. Payment success consumes the hold (on-hand and reserved both decrease); cancellation or expiry releases it exactly once under row locks.                                                                                | Proposed default |
+| S-007 | Discounts are line-level and order-level snapshots. `branch_settings.max_discount_percent` (default 10) bounds SALES employees; exceeding it requires OWNER/MANAGER. A reason is mandatory for every discount, and the actor is recorded in the status history.                                    | Proposed default |
+| S-008 | Converting a reservation to a sale consumes its held allocations (`CONSUMED`) instead of releasing them, deducting on-hand stock only (R-004).                                                                                                                                                     | Proposed default |
+| S-009 | Paystack is integrated behind a payment-provider interface. Webhooks verify the `x-paystack-signature` HMAC and are deduplicated by provider event id in `payment_events`; a mock provider is used locally and in tests when no secret key is configured.                                          | Proposed default |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
