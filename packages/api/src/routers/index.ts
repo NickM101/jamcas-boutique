@@ -1,4 +1,5 @@
 import { authedProcedure, publicProcedure, router } from "../index";
+import { accountRouter } from "./account";
 import { catalogueRouter } from "./catalogue";
 import { inventoryRouter } from "./inventory";
 import { reservationsRouter } from "./reservations";
@@ -16,6 +17,7 @@ export const appRouter = router({
 		};
 	}),
 	catalogue: catalogueRouter,
+	account: accountRouter,
 	inventory: inventoryRouter,
 	reservations: reservationsRouter,
 	transfers: transfersRouter,
