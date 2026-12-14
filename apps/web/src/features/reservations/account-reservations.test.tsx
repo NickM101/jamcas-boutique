@@ -35,6 +35,8 @@ const activeReservation = {
 	reference: "RSV-20261214-ABCD1234",
 	status: "CONFIRMED" as const,
 	expiresAt: null,
+	priorityFeeStatus: "NONE" as const,
+	priorityFeeMinor: 0,
 	appointment: {
 		startAt: new Date("2026-12-20T06:00:00.000Z"),
 		endAt: new Date("2026-12-20T06:45:00.000Z"),
@@ -129,5 +131,24 @@ describe("AccountReservations", () => {
 			{ reservationId: "r1" },
 			expect.objectContaining({ onSettled: expect.any(Function) }),
 		);
+	});
+
+	it("shows the priority fee amount and status on the reservation", () => {
+		useMyReservations.mockReturnValue({
+			isPending: false,
+			error: null,
+			data: [
+				{
+					...activeReservation,
+					priorityFeeStatus: "PAID",
+					priorityFeeMinor: 20000,
+				},
+			],
+		});
+
+		render(<AccountReservations />);
+
+		expect(screen.getByText("KES 200")).toBeInTheDocument();
+		expect(screen.getByText("Paid")).toBeInTheDocument();
 	});
 });

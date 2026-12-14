@@ -43,6 +43,18 @@ export function useCreateReservation() {
 	);
 }
 
+/** Confirm the priority fitting fee after the provider charge. */
+export function useConfirmPriorityPayment() {
+	const trpc = useTRPC();
+	const invalidateReservations = useInvalidateReservations();
+
+	return useMutation(
+		trpc.reservations.confirmPriorityPayment.mutationOptions({
+			onSuccess: invalidateReservations,
+		}),
+	);
+}
+
 export function useCancelReservation() {
 	const trpc = useTRPC();
 	const invalidateReservations = useInvalidateReservations();

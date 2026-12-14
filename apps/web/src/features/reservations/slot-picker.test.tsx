@@ -15,6 +15,7 @@ function makeAvailability(
 		date: "2026-12-15",
 		timezone: "Africa/Nairobi",
 		capacity: 2,
+		priorityFeeMinor: 0,
 		closed: false,
 		slots: [
 			{

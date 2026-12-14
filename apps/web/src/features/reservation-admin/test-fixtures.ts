@@ -10,6 +10,8 @@ export function makeReservation(
 		status: "CONFIRMED",
 		expiresAt: "2999-12-14T12:00:00.000Z",
 		notes: null,
+		priorityFeeStatus: "NONE",
+		priorityFeeMinor: 0,
 		createdAt: "2026-12-10T08:00:00.000Z",
 		updatedAt: "2026-12-10T08:00:00.000Z",
 		appointment: {

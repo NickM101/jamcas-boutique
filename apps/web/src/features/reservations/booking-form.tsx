@@ -1,13 +1,17 @@
 "use client";
 
 import { Button } from "@jamcas-boutique/ui/components/button";
+import { Checkbox } from "@jamcas-boutique/ui/components/checkbox";
 import { Input } from "@jamcas-boutique/ui/components/input";
 import { Label } from "@jamcas-boutique/ui/components/label";
 import { useState } from "react";
 
+import { formatKes } from "@/lib/money";
+
 import { BookingConfirmation } from "./booking-confirmation";
 import { getErrorMessage } from "./errors";
 import { capQuantity, formatVariant, slotKey, todayIsoDate } from "./format";
+import { PriorityPaymentPanel } from "./priority-payment-panel";
 import { SlotPicker } from "./slot-picker";
 import type { BookableVariant } from "./types";
 import { useAvailability, useCreateReservation } from "./use-reservations";
@@ -35,27 +39,46 @@ export function BookingForm({
 	const [date, setDate] = useState(() => todayIsoDate(undefined, now));
 	const [selectedStartAt, setSelectedStartAt] = useState<string>();
 	const [rawQuantity, setRawQuantity] = useState("1");
+	const [priority, setPriority] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 
 	const availability = useAvailability(branchId, date);
 	const createReservation = useCreateReservation();
 
 	const quantity = capQuantity(Number(rawQuantity), variant.available);
+	const priorityFeeMinor = availability.data?.priorityFeeMinor ?? 0;
+	const priorityOffered = priorityFeeMinor > 0;
 	const selectedSlot = availability.data?.slots.find(
 		(slot) => slotKey(slot.startAt) === selectedStartAt && slot.remaining > 0,
 	);
 
-	if (createReservation.data) {
+	const created = createReservation.data;
+
+	if (created) {
+		const resetForm = () => {
+			createReservation.reset();
+			setSelectedStartAt(undefined);
+			setFormError(null);
+		};
+
+		if (created.priorityInstructions) {
+			return (
+				<PriorityPaymentPanel
+					instructions={created.priorityInstructions}
+					branchName={branchName}
+					appointmentStartAt={created.appointment.startAt}
+					timeZone={availability.data?.timezone}
+					onBookAnother={resetForm}
+				/>
+			);
+		}
+
 		return (
 			<BookingConfirmation
-				reservation={createReservation.data}
+				reservation={created}
 				branchName={branchName}
 				timeZone={availability.data?.timezone}
-				onBookAnother={() => {
-					createReservation.reset();
-					setSelectedStartAt(undefined);
-					setFormError(null);
-				}}
+				onBookAnother={resetForm}
 			/>
 		);
 	}
@@ -81,6 +104,7 @@ export function BookingForm({
 			branchId,
 			startAt: new Date(selectedSlot.startAt).toISOString(),
 			items: [{ variantId: variant.id, quantity }],
+			...(priorityOffered && priority ? { priority: true } : {}),
 		});
 	}
 
@@ -162,6 +186,26 @@ export function BookingForm({
 				</p>
 			</div>
 
+			{priorityOffered ? (
+				<div className="space-y-2 border p-3">
+					<div className="flex items-start gap-2">
+						<Checkbox
+							id="priority-fitting"
+							checked={priority}
+							onCheckedChange={(checked) => setPriority(checked === true)}
+						/>
+						<Label htmlFor="priority-fitting" className="text-sm">
+							Priority fitting ({formatKes(priorityFeeMinor)})
+						</Label>
+					</div>
+					<p className="text-muted-foreground text-xs">
+						Guarantees a slot even when the fitting is full. The fee is credited
+						toward a purchase, and refunded if you cancel at least 24 hours
+						ahead.
+					</p>
+				</div>
+			) : null}
+
 			{formError ? (
 				<p role="alert" className="text-destructive text-sm">
 					{formError}
@@ -184,6 +228,9 @@ export function BookingForm({
 			</Button>
 			<p className="text-muted-foreground text-xs">
 				Reservations are free. We hold the items for you until your fitting.
+				{priorityOffered
+					? " Priority fitting is optional and paid after booking."
+					: ""}
 			</p>
 		</form>
 	);

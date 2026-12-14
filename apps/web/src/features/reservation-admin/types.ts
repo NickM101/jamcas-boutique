@@ -1,3 +1,5 @@
+import type { PriorityFeeStatus } from "@/components/priority-fee-badge";
+
 export type ReservationStatus =
 	| "PENDING"
 	| "CONFIRMED"
@@ -52,6 +54,8 @@ export type ReservationListItem = {
 	status: ReservationStatus;
 	expiresAt: string | Date | null;
 	notes: string | null;
+	priorityFeeStatus: PriorityFeeStatus;
+	priorityFeeMinor: number;
 	createdAt: string | Date;
 	updatedAt: string | Date;
 	appointment: ReservationAppointmentView;

@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ReservationList } from "./reservation-list";
-import type { ReservationStatus, ReservationSummary } from "./types";
+import type {
+	PriorityFeeStatus,
+	ReservationStatus,
+	ReservationSummary,
+} from "./types";
 
 vi.mock("next/link", () => ({
 	default: ({
@@ -26,6 +30,8 @@ function makeReservation(
 		reference: "RSV-20261214-ABCD1234",
 		status: "CONFIRMED",
 		expiresAt: null,
+		priorityFeeStatus: "NONE",
+		priorityFeeMinor: 0,
 		appointment: {
 			startAt: new Date("2026-12-20T06:00:00.000Z"),
 			endAt: new Date("2026-12-20T06:45:00.000Z"),
@@ -73,6 +79,28 @@ describe("ReservationList", () => {
 		expect(screen.getByText(/Fitting:/)).toBeInTheDocument();
 		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
 		expect(screen.getByText(/Qty 2/)).toBeInTheDocument();
+	});
+
+	it.each<[PriorityFeeStatus, string]>([
+		["PENDING", "Pending payment"],
+		["PAID", "Paid"],
+		["REFUNDED", "Refunded"],
+		["CREDITED", "Credited"],
+		["FORFEITED", "Forfeited"],
+	])("shows the %s priority fee status", (priorityFeeStatus, label) => {
+		renderList([
+			makeReservation({ priorityFeeStatus, priorityFeeMinor: 20000 }),
+		]);
+
+		expect(screen.getByText(/Priority fitting fee/)).toBeInTheDocument();
+		expect(screen.getByText("KES 200")).toBeInTheDocument();
+		expect(screen.getByText(label)).toBeInTheDocument();
+	});
+
+	it("does not show a priority fee when the reservation has none", () => {
+		renderList([makeReservation()]);
+
+		expect(screen.queryByText(/Priority fitting fee/)).toBeNull();
 	});
 
 	it("confirms before cancelling an active reservation", async () => {

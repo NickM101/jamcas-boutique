@@ -10,6 +10,8 @@ import { Dialog } from "@/app/staff/_components/dialog";
 import { StaffErrorState } from "@/app/staff/_components/staff-error-state";
 import { getErrorMessage, isForbidden } from "@/app/staff/_lib/errors";
 import { formatDateTime, formatVariant } from "@/app/staff/_lib/format";
+import { PriorityFeeBadge } from "@/components/priority-fee-badge";
+import { formatKes } from "@/lib/money";
 
 import { ReservationStatusBadge } from "./reservation-status-badge";
 import {
@@ -125,6 +127,15 @@ function ReservationSummary({ detail }: { detail: ReservationDetail }) {
 						: "No hold expiry"}
 				</dd>
 			</div>
+			{detail.priorityFeeStatus !== "NONE" ? (
+				<div>
+					<dt className="text-muted-foreground text-xs">Priority fitting</dt>
+					<dd className="flex flex-wrap items-center gap-2">
+						<span>{formatKes(detail.priorityFeeMinor)}</span>
+						<PriorityFeeBadge status={detail.priorityFeeStatus} />
+					</dd>
+				</div>
+			) : null}
 		</dl>
 	);
 }

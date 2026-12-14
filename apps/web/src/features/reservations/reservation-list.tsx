@@ -9,6 +9,9 @@ import {
 } from "@jamcas-boutique/ui/components/empty";
 import { useState } from "react";
 
+import { PriorityFeeBadge } from "@/components/priority-fee-badge";
+import { formatKes } from "@/lib/money";
+
 import { formatAppointmentDateTime, formatVariant } from "./format";
 import { ReservationStatusBadge } from "./reservation-status-badge";
 import { isActiveReservation } from "./status";
@@ -79,6 +82,16 @@ export function ReservationList({
 									timeZone,
 								)}
 							</p>
+
+							{reservation.priorityFeeStatus !== "NONE" ? (
+								<div className="flex flex-wrap items-center gap-2 text-sm">
+									<span className="text-muted-foreground">
+										Priority fitting fee:
+									</span>
+									<span>{formatKes(reservation.priorityFeeMinor)}</span>
+									<PriorityFeeBadge status={reservation.priorityFeeStatus} />
+								</div>
+							) : null}
 
 							{reservation.items.length > 0 ? (
 								<ul className="space-y-1">

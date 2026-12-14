@@ -226,6 +226,36 @@ describe("ReservationDetailDialog", () => {
 		).toBeInTheDocument();
 	});
 
+	it("shows the priority fee amount and status on the detail", () => {
+		hooks.useReservationDetail.mockReturnValue({
+			data: makeDetail({ priorityFeeStatus: "PAID", priorityFeeMinor: 20000 }),
+			isPending: false,
+			error: null,
+			refetch: vi.fn(),
+		});
+		renderDialog();
+
+		expect(screen.getByText("KES 200")).toBeInTheDocument();
+		expect(screen.getByText("Paid")).toBeInTheDocument();
+	});
+
+	it("shows a pending priority payment on the detail", () => {
+		hooks.useReservationDetail.mockReturnValue({
+			data: makeDetail({
+				status: "PENDING",
+				priorityFeeStatus: "PENDING",
+				priorityFeeMinor: 20000,
+			}),
+			isPending: false,
+			error: null,
+			refetch: vi.fn(),
+		});
+		renderDialog();
+
+		expect(screen.getByText("KES 200")).toBeInTheDocument();
+		expect(screen.getByText("Pending payment")).toBeInTheDocument();
+	});
+
 	it("shows a state-transition error from the API verbatim", () => {
 		mutations.override.error = Object.assign(
 			new Error("Cannot move a reservation from READY to PENDING"),
