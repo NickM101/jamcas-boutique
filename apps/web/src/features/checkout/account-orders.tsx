@@ -11,7 +11,7 @@ import {
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import type { Route } from "next";
 import Link from "next/link";
-
+import { ReturnRequestAction } from "@/features/returns/return-request-action";
 import { getCheckoutErrorMessage } from "./errors";
 import { formatMoneyMinor, formatSaleDateTime } from "./format";
 import { SaleStatusBadge } from "./sale-status-badge";
@@ -117,6 +117,8 @@ export function AccountOrders() {
 							>
 								View order
 							</Link>
+
+							<ReturnRequestAction sale={sale} />
 						</article>
 					</li>
 				);

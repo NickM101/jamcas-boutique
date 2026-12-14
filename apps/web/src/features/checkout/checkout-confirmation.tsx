@@ -11,7 +11,7 @@ import {
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import Link from "next/link";
 import { useState } from "react";
-
+import { ReturnRequestAction } from "@/features/returns/return-request-action";
 import { isMockPaymentAttempt } from "./checkout-session";
 import { getCheckoutErrorMessage } from "./errors";
 import { formatMoneyMinor, formatSaleDateTime, formatVariant } from "./format";
@@ -331,6 +331,8 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 					Collection branch: {detail.branch.name}
 				</p>
 			</section>
+
+			<ReturnRequestAction sale={detail} />
 		</div>
 	);
 }

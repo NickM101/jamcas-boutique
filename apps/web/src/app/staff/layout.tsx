@@ -56,6 +56,12 @@ export default async function StaffLayout({
 						Sales
 					</Link>
 					<Link
+						href="/staff/returns"
+						className="border-border hover:bg-muted inline-flex min-h-11 items-center border px-4 text-sm font-medium"
+					>
+						Returns
+					</Link>
+					<Link
 						href="/staff/admin"
 						className="border-border hover:bg-muted inline-flex min-h-11 items-center border px-4 text-sm font-medium"
 					>

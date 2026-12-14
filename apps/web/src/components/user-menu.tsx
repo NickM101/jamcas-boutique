@@ -44,6 +44,9 @@ export default function UserMenu() {
 					<DropdownMenuItem onClick={() => router.push("/account/orders")}>
 						My orders
 					</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => router.push("/account/returns")}>
+						Returns
+					</DropdownMenuItem>
 					<DropdownMenuItem
 						onClick={() => router.push("/account/reservations")}
 					>
