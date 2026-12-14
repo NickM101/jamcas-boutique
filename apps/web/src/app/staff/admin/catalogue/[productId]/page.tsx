@@ -1,0 +1,11 @@
+import { ProductFormScreen } from "@/features/admin-catalogue/product-form-screen";
+
+export default async function EditProductPage({
+	params,
+}: {
+	params: Promise<{ productId: string }>;
+}) {
+	const { productId } = await params;
+
+	return <ProductFormScreen productId={productId} />;
+}
