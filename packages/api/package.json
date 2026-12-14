@@ -6,17 +6,20 @@
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
-		"check-types": "tsc --noEmit"
+		"check-types": "tsc --noEmit",
+		"test": "bun test"
 	},
 	"dependencies": {
 		"@jamcas-boutique/auth": "workspace:*",
 		"@jamcas-boutique/db": "workspace:*",
 		"@trpc/client": "catalog:",
 		"@trpc/server": "catalog:",
+		"drizzle-orm": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@jamcas-boutique/config": "workspace:*",
+		"@types/bun": "catalog:",
 		"typescript": "catalog:"
 	}
 }
