@@ -176,6 +176,7 @@ export default function Dashboard({
 								{ href: "/staff/inventory", label: "Inventory" },
 								{ href: "/staff/transfers", label: "Transfers" },
 								{ href: "/staff/reservations", label: "Reservations" },
+								{ href: "/staff/sales", label: "Sales" },
 							] as const
 						).map((item) => (
 							<Link
