@@ -3,12 +3,11 @@
 import { Input } from "@jamcas-boutique/ui/components/input";
 import { Label } from "@jamcas-boutique/ui/components/label";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { StaffErrorState } from "@/app/staff/_components/staff-error-state";
 import { isForbidden } from "@/app/staff/_lib/errors";
 
-import { filterReservationsByDate } from "./filter";
 import { ReservationDetailDialog } from "./reservation-detail-dialog";
 import { ReservationList } from "./reservation-list";
 import { RESERVATION_STATUS_LABELS, RESERVATION_STATUSES } from "./status";
@@ -25,11 +24,8 @@ export function ReservationAdminScreen() {
 	const [date, setDate] = useState("");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 
-	const reservations = useReservations({ branchId, status });
-	const rows = useMemo(
-		() => filterReservationsByDate(reservations.data ?? [], date),
-		[reservations.data, date],
-	);
+	const reservations = useReservations({ branchId, status, date });
+	const rows = reservations.data ?? [];
 
 	return (
 		<div className="space-y-6">
@@ -142,7 +138,7 @@ export function ReservationAdminScreen() {
 			) : (
 				<>
 					<p className="text-muted-foreground text-xs">
-						{`${rows.length} of ${reservations.data?.length ?? 0} loaded reservations`}
+						{`${rows.length} loaded reservation${rows.length === 1 ? "" : "s"}`}
 					</p>
 					<ReservationList
 						reservations={rows}

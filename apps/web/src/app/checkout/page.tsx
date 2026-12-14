@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { CheckoutScreen } from "@/features/checkout/checkout-screen";
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/auth-redirect";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -29,7 +30,7 @@ export default async function CheckoutPage({
 	});
 
 	if (!session?.user) {
-		redirect("/login");
+		redirect(signInPath("/checkout"));
 	}
 
 	return (

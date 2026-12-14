@@ -7,13 +7,17 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { authClient } from "@/lib/auth-client";
+import { safeRedirectPath } from "@/lib/auth-redirect";
 
 import Loader from "./loader";
 
 export default function SignUpForm({
 	onSwitchToSignIn,
+	redirectTo,
 }: {
 	onSwitchToSignIn: () => void;
+	/** Page the user was trying to reach; unsafe values fall back to /dashboard. */
+	redirectTo?: string;
 }) {
 	const router = useRouter();
 	const { isPending } = authClient.useSession();
@@ -33,7 +37,7 @@ export default function SignUpForm({
 				},
 				{
 					onSuccess: () => {
-						router.push("/dashboard");
+						router.push(safeRedirectPath(redirectTo));
 						toast.success("Sign up successful");
 					},
 					onError: (error) => {

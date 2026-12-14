@@ -110,20 +110,33 @@ async function branchFixture(options: BranchFixtureOptions = {}) {
 			})
 			.returning(),
 	);
-	await db.insert(inventory).values({
-		variantId: variant.id,
-		branchId: branch.id,
-		quantityOnHand: options.stock ?? 5,
-		quantityReserved: 0,
-	});
+	const inventoryRow = one(
+		await db
+			.insert(inventory)
+			.values({
+				variantId: variant.id,
+				branchId: branch.id,
+				quantityOnHand: options.stock ?? 5,
+				quantityReserved: 0,
+			})
+			.returning(),
+	);
 
-	return { branch, settings, category, product, variant };
+	return {
+		branch,
+		settings,
+		category,
+		product,
+		variant,
+		inventory: inventoryRow,
+	};
 }
 
 async function book(
 	fixture: Awaited<ReturnType<typeof branchFixture>>,
 	customer: Awaited<ReturnType<typeof createCustomer>>,
 	input: {
+		date?: string;
 		start?: string;
 		quantity?: number;
 		fullName?: string;
@@ -133,7 +146,7 @@ async function book(
 	const caller = createCaller(db, customer.session);
 	return await caller.reservations.create({
 		branchId: fixture.branch.id,
-		startAt: at(MONDAY, input.start ?? "10:30").toISOString(),
+		startAt: at(input.date ?? MONDAY, input.start ?? "10:30").toISOString(),
 		items: [{ variantId: fixture.variant.id, quantity: input.quantity ?? 1 }],
 		fullName: input.fullName,
 		phone: input.phone,
@@ -770,6 +783,137 @@ describe("reads", () => {
 				reservationId: inB.id,
 			}),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
+	});
+
+	test("staffList filters by Nairobi appointment date range", async () => {
+		const fixture = await branchFixture({
+			settings: { openingTime: "00:00", closingTime: "23:59" },
+		});
+		const customer = await createCustomer(db);
+		// 00:45 Nairobi is 21:45 UTC on the previous day: a UTC calendar
+		// filter would put it on the wrong date.
+		const monday = await book(fixture, customer, {
+			date: "2027-01-04",
+			start: "00:45",
+		});
+		const tuesday = await book(fixture, customer, {
+			date: "2027-01-05",
+			start: "10:30",
+		});
+		const wednesday = await book(fixture, customer, {
+			date: "2027-01-06",
+			start: "10:30",
+		});
+		const staff = await createStaff(db, {
+			role: "SALES",
+			branchId: fixture.branch.id,
+		});
+		const caller = createCaller(db, staff.session);
+		const ids = (rows: Array<{ id: string }>) =>
+			rows.map((row) => row.id).sort();
+
+		expect(
+			ids(
+				await caller.reservations.staffList({
+					from: "2027-01-05",
+					to: "2027-01-05",
+				}),
+			),
+		).toEqual([tuesday.id]);
+
+		expect(
+			ids(
+				await caller.reservations.staffList({
+					from: "2027-01-04",
+					to: "2027-01-05",
+				}),
+			),
+		).toEqual([monday.id, tuesday.id].sort());
+
+		expect(
+			ids(await caller.reservations.staffList({ from: "2027-01-05" })),
+		).toEqual([tuesday.id, wednesday.id].sort());
+
+		expect(
+			ids(await caller.reservations.staffList({ to: "2027-01-04" })),
+		).toEqual([monday.id]);
+
+		// The range applies before pagination: two pages of one, no overlap.
+		const firstPage = await caller.reservations.staffList({
+			from: "2027-01-04",
+			to: "2027-01-06",
+			limit: 1,
+			offset: 0,
+		});
+		const secondPage = await caller.reservations.staffList({
+			from: "2027-01-04",
+			to: "2027-01-06",
+			limit: 1,
+			offset: 1,
+		});
+		expect(firstPage).toHaveLength(1);
+		expect(secondPage).toHaveLength(1);
+		expect(firstPage[0]?.id).not.toBe(secondPage[0]?.id);
+
+		await expect(
+			caller.reservations.staffList({
+				from: "2027-01-06",
+				to: "2027-01-04",
+			}),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	test("staffList date range stays inside the caller's branch scope", async () => {
+		const branchA = await branchFixture({ name: "Chuka Main" });
+		const branchB = await branchFixture({ name: "Chuka Annex" });
+		const customer = await createCustomer(db);
+		const inA = await book(branchA, customer);
+		await book(branchB, customer);
+		const salesA = await createStaff(db, {
+			role: "SALES",
+			branchId: branchA.branch.id,
+		});
+
+		const list = await createCaller(db, salesA.session).reservations.staffList({
+			from: MONDAY,
+			to: MONDAY,
+		});
+
+		expect(list.map((row) => row.id)).toEqual([inA.id]);
+	});
+
+	test("staffGet exposes the inventory identity behind each allocation", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const created = await book(fixture, customer, { quantity: 2 });
+		const sales = await createStaff(db, {
+			role: "SALES",
+			branchId: fixture.branch.id,
+		});
+		const caller = createCaller(db, sales.session);
+
+		const detail = await caller.reservations.staffGet({
+			reservationId: created.id,
+		});
+		expect(detail.allocations).toHaveLength(1);
+		expect(detail.allocations[0]).toMatchObject({
+			inventoryId: fixture.inventory.id,
+			branchId: fixture.branch.id,
+			branchName: "Chuka Main",
+			variantId: fixture.variant.id,
+			sku: fixture.variant.sku,
+			size: "M",
+			colour: "Emerald",
+			quantity: 2,
+			releasedAt: null,
+		});
+
+		await caller.reservations.complete({ reservationId: created.id });
+
+		const released = await caller.reservations.staffGet({
+			reservationId: created.id,
+		});
+		expect(released.allocations[0]?.releasedAt).toBeInstanceOf(Date);
 	});
 });
 

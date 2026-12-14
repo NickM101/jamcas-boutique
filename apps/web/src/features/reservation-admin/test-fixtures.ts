@@ -60,6 +60,32 @@ export function makeDetail(
 	return {
 		...makeReservation(),
 		status: "READY",
+		allocations: [
+			{
+				id: "alloc-1",
+				inventoryId: "inv-1",
+				branchId: "b1",
+				branchName: "Chuka Main",
+				variantId: "var-1",
+				sku: "JCB-DRESS-M-BLK",
+				size: "M",
+				colour: "Black",
+				quantity: 2,
+				releasedAt: null,
+			},
+			{
+				id: "alloc-2",
+				inventoryId: "inv-2",
+				branchId: "b1",
+				branchName: "Chuka Main",
+				variantId: "var-2",
+				sku: "JCB-SHOES-38-TAN",
+				size: "38",
+				colour: "Tan",
+				quantity: 1,
+				releasedAt: "2026-12-14T10:00:00.000Z",
+			},
+		],
 		history: [
 			{
 				id: "hist-1",

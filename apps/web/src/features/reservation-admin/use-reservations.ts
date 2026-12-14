@@ -13,18 +13,25 @@ export function useBranches() {
 }
 
 /**
- * Staff reservation list. Branch scope and status are filtered by the API;
- * the API also decides which branches the caller may read.
+ * Staff reservation list. Branch scope, status and appointment date are
+ * filtered by the API; the API also decides which branches the caller may
+ * read.
  */
 export function useReservations(filters: {
 	branchId: string | null;
 	status: ReservationStatus | "ALL";
+	/** Single appointment date (`YYYY-MM-DD`) or empty for all dates. */
+	date?: string;
 }) {
 	const trpc = useTRPC();
+	const dateRange = filters.date
+		? { from: filters.date, to: filters.date }
+		: {};
 	return useQuery(
 		trpc.reservations.staffList.queryOptions({
 			branchId: filters.branchId ?? undefined,
 			status: filters.status === "ALL" ? undefined : filters.status,
+			...dateRange,
 			limit: 100,
 			offset: 0,
 		}),

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { MeasurementsAccount } from "@/features/measurements/measurements-account";
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/auth-redirect";
 
 export default async function AccountMeasurementsPage() {
 	const session = await authClient.getSession({
@@ -13,7 +14,7 @@ export default async function AccountMeasurementsPage() {
 	});
 
 	if (!session?.user) {
-		redirect("/login");
+		redirect(signInPath("/account/measurements"));
 	}
 
 	return (

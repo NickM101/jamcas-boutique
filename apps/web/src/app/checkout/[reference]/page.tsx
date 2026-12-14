@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { CheckoutConfirmation } from "@/features/checkout/checkout-confirmation";
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/auth-redirect";
 
 export default async function CheckoutConfirmationPage({
 	params,
@@ -19,7 +20,7 @@ export default async function CheckoutConfirmationPage({
 	});
 
 	if (!session?.user) {
-		redirect("/login");
+		redirect(signInPath(`/checkout/${reference}`));
 	}
 
 	return (

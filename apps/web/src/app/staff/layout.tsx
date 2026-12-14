@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/auth-redirect";
 
 /**
  * Staff route gate. Authentication is checked here; role and branch
@@ -21,7 +22,7 @@ export default async function StaffLayout({
 	});
 
 	if (!session?.user) {
-		redirect("/login");
+		redirect(signInPath("/staff"));
 	}
 
 	return (

@@ -20,6 +20,7 @@ import {
 	desc,
 	eq,
 	gt,
+	gte,
 	inArray,
 	isNotNull,
 	isNull,
@@ -98,6 +99,9 @@ export type ListReservationsInput = {
 	branchId?: string;
 	status?: ReservationStatus;
 	customerProfileId?: string;
+	/** Inclusive appointment start date range, calendar days in Nairobi time. */
+	from?: string;
+	to?: string;
 	limit: number;
 	offset: number;
 };
@@ -116,6 +120,21 @@ export type OverrideStatusInput = ReservationTransitionInput & {
 export type ExpireResult = {
 	expired: number;
 	skipped: number;
+};
+
+/** One held stock line behind a reservation item, with its inventory identity. */
+export type ReservationAllocationDetail = {
+	id: string;
+	reservationItemId: string;
+	inventoryId: string;
+	branchId: string;
+	branchName: string;
+	variantId: string;
+	sku: string;
+	size: string | null;
+	colour: string | null;
+	quantity: number;
+	releasedAt: Date | null;
 };
 
 /* ------------------------------------------------------------------ */
@@ -247,6 +266,24 @@ export function zonedDateTimeToUtc(
 export function weekdayOfDate(date: string): number {
 	const [year, month, day] = parseDate(date);
 	return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+/**
+ * The boutique operates in Chuka, Kenya, so staff calendar filters are
+ * interpreted in Nairobi time regardless of the server's local timezone.
+ */
+export const BOUTIQUE_TIME_ZONE = "Africa/Nairobi";
+
+/** First instant of a calendar day in the boutique timezone. */
+function startOfBoutiqueDay(date: string): Date {
+	return zonedDateTimeToUtc(date, "00:00", BOUTIQUE_TIME_ZONE);
+}
+
+/** The calendar date `days` after `date`, as `YYYY-MM-DD`. */
+function shiftDate(date: string, days: number): string {
+	const [year, month, day] = parseDate(date);
+	const shifted = new Date(Date.UTC(year, month - 1, day + days));
+	return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
 }
 
 type BranchSettingsRow = typeof branchSettings.$inferSelect;
@@ -1001,6 +1038,13 @@ export async function listReservations(
 	db: Database,
 	input: ListReservationsInput,
 ) {
+	if (input.from && input.to && input.from > input.to) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"The start date must be on or before the end date",
+		);
+	}
+
 	const conditions = [];
 
 	if (input.customerProfileId) {
@@ -1020,6 +1064,17 @@ export async function listReservations(
 
 	if (input.status) {
 		conditions.push(eq(reservations.status, input.status));
+	}
+
+	// Date range on the appointment start, interpreted as Nairobi calendar
+	// days: `from` is inclusive from 00:00, `to` is inclusive through 23:59.
+	if (input.from) {
+		conditions.push(gte(appointments.startAt, startOfBoutiqueDay(input.from)));
+	}
+	if (input.to) {
+		conditions.push(
+			lt(appointments.startAt, startOfBoutiqueDay(shiftDate(input.to, 1))),
+		);
 	}
 
 	const rows = await db
@@ -1083,6 +1138,51 @@ export async function listCustomerReservations(
 	});
 }
 
+/**
+ * Allocations of one reservation with the inventory row identity behind each
+ * hold. Released allocations stay in the result (releasedAt is set), so staff
+ * can audit where stock came from and when it was freed.
+ */
+async function loadAllocations(
+	db: QueryExecutor,
+	reservationId: string,
+): Promise<ReservationAllocationDetail[]> {
+	const rows = await db
+		.select({
+			allocation: reservationAllocations,
+			branchId: branches.id,
+			branchName: branches.name,
+			variantId: inventory.variantId,
+			sku: productVariants.sku,
+			size: productVariants.size,
+			colour: productVariants.colour,
+		})
+		.from(reservationAllocations)
+		.innerJoin(
+			reservationItems,
+			eq(reservationItems.id, reservationAllocations.reservationItemId),
+		)
+		.innerJoin(inventory, eq(inventory.id, reservationAllocations.inventoryId))
+		.innerJoin(branches, eq(branches.id, inventory.branchId))
+		.innerJoin(productVariants, eq(productVariants.id, inventory.variantId))
+		.where(eq(reservationItems.reservationId, reservationId))
+		.orderBy(asc(branches.name), asc(productVariants.sku));
+
+	return rows.map((row) => ({
+		id: row.allocation.id,
+		reservationItemId: row.allocation.reservationItemId,
+		inventoryId: row.allocation.inventoryId,
+		branchId: row.branchId,
+		branchName: row.branchName,
+		variantId: row.variantId,
+		sku: row.sku,
+		size: row.size,
+		colour: row.colour,
+		quantity: row.allocation.quantity,
+		releasedAt: row.allocation.releasedAt,
+	}));
+}
+
 /** Full reservation detail including append-only status history. */
 export async function getReservationDetail(
 	db: Database,
@@ -1114,6 +1214,7 @@ export async function getReservationDetail(
 	}
 
 	const itemsByReservation = await loadItemsByReservation(db, [reservationId]);
+	const allocations = await loadAllocations(db, reservationId);
 	const history = await db
 		.select()
 		.from(reservationStatusHistory)
@@ -1126,6 +1227,7 @@ export async function getReservationDetail(
 		branch: row.branch,
 		customerProfile: row.customer,
 		items: itemsByReservation.get(reservationId) ?? [],
+		allocations,
 		history,
 	};
 }

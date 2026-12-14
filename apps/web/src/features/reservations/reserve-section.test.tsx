@@ -22,6 +22,10 @@ vi.mock("next/link", () => ({
 	),
 }));
 
+vi.mock("next/navigation", () => ({
+	usePathname: () => "/products/JC-100",
+}));
+
 const variant = {
 	id: "v1",
 	sku: "JB-DR-001-S-EMR",
@@ -44,7 +48,7 @@ describe("ReserveSection", () => {
 
 		expect(
 			screen.getByRole("link", { name: "Sign in to reserve" }),
-		).toHaveAttribute("href", "/login");
+		).toHaveAttribute("href", "/login?redirect=%2Fproducts%2FJC-100");
 	});
 
 	it("waits for the session before showing a booking control", () => {

@@ -1,16 +1,15 @@
-"use client";
+import LoginScreen from "./login-screen";
 
-import { useState } from "react";
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-import SignInForm from "@/components/sign-in-form";
-import SignUpForm from "@/components/sign-up-form";
+export default async function LoginPage({
+	searchParams,
+}: {
+	searchParams: SearchParams;
+}) {
+	const params = await searchParams;
+	const requested = params.redirect ?? params.next;
+	const redirectTo = typeof requested === "string" ? requested : undefined;
 
-export default function LoginPage() {
-	const [showSignIn, setShowSignIn] = useState(false);
-
-	return showSignIn ? (
-		<SignInForm onSwitchToSignUp={() => setShowSignIn(false)} />
-	) : (
-		<SignUpForm onSwitchToSignIn={() => setShowSignIn(true)} />
-	);
+	return <LoginScreen redirectTo={redirectTo} />;
 }

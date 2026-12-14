@@ -73,10 +73,29 @@ describe("ReservationDetailDialog", () => {
 			}),
 		).toBeInTheDocument();
 		expect(screen.getByText("Chuka Wrap Dress")).toBeInTheDocument();
-		expect(screen.getByText(/JCB-DRESS-M-BLK/)).toBeInTheDocument();
-		expect(screen.getAllByText("Held")).toHaveLength(2);
+		expect(screen.getAllByText(/JCB-DRESS-M-BLK/).length).toBeGreaterThan(0);
+		const items = screen.getByRole("region", {
+			name: "Items and allocations",
+		});
+		expect(within(items).getAllByText("Held")).toHaveLength(2);
 		expect(screen.getByText(/Created.*Confirmed/)).toBeInTheDocument();
 		expect(screen.getByText("Garments pressed")).toBeInTheDocument();
+	});
+
+	it("shows the inventory identity behind each allocation", () => {
+		renderDialog();
+
+		const held = screen.getByRole("row", { name: /JCB-DRESS-M-BLK/ });
+		expect(within(held).getByText("Chuka Main")).toBeInTheDocument();
+		expect(within(held).getByText("M · Black")).toBeInTheDocument();
+		expect(within(held).getByText("2")).toBeInTheDocument();
+		expect(within(held).getByText("Held")).toBeInTheDocument();
+
+		const released = screen.getByRole("row", { name: /JCB-SHOES-38-TAN/ });
+		expect(within(released).getByText("Chuka Main")).toBeInTheDocument();
+		expect(within(released).getByText("38 · Tan")).toBeInTheDocument();
+		expect(within(released).getByText("1")).toBeInTheDocument();
+		expect(within(released).queryByText("Held")).toBeNull();
 	});
 
 	it("offers every valid action for a confirmed reservation", () => {

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { authClient } from "@/lib/auth-client";
+import { signInPath } from "@/lib/auth-redirect";
 
 import Dashboard from "./dashboard";
 
@@ -14,7 +15,7 @@ export default async function DashboardPage() {
 	});
 
 	if (!session?.user) {
-		redirect("/login");
+		redirect(signInPath("/dashboard"));
 	}
 
 	return (

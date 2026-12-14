@@ -69,7 +69,22 @@ export type ReservationHistoryEntry = {
 	createdAt: string | Date;
 };
 
+/** One allocation and the inventory row identity behind it. */
+export type ReservationAllocationView = {
+	id: string;
+	inventoryId: string;
+	branchId: string;
+	branchName: string;
+	variantId: string;
+	sku: string;
+	size: string | null;
+	colour: string | null;
+	quantity: number;
+	releasedAt: string | Date | null;
+};
+
 /** Detail view model (matches reservations.staffGet). */
 export type ReservationDetail = ReservationListItem & {
+	allocations: ReservationAllocationView[];
 	history: ReservationHistoryEntry[];
 };

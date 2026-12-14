@@ -65,12 +65,20 @@ const availabilityInput = z.object({
 	date: z.iso.date(),
 });
 
-const listInput = z.object({
-	branchId: z.uuid().optional(),
-	status: reservationStatus.optional(),
-	limit: z.number().int().min(1).max(100).default(20),
-	offset: z.number().int().min(0).default(0),
-});
+const listInput = z
+	.object({
+		branchId: z.uuid().optional(),
+		status: reservationStatus.optional(),
+		/** Inclusive appointment start date range, Nairobi calendar days. */
+		from: z.iso.date().optional(),
+		to: z.iso.date().optional(),
+		limit: z.number().int().min(1).max(100).default(20),
+		offset: z.number().int().min(0).default(0),
+	})
+	.refine((value) => !value.from || !value.to || value.from <= value.to, {
+		message: "from must be on or before to",
+		path: ["to"],
+	});
 
 const cancelInput = z.object({
 	reservationId: z.uuid(),

@@ -65,11 +65,14 @@ beforeEach(() => {
 		refetch: vi.fn(),
 	});
 	hooks.useReservations.mockImplementation(
-		(filters: { branchId: string | null; status: string }) => ({
+		(filters: { branchId: string | null; status: string; date?: string }) => ({
 			data: bookings.filter(
 				(booking) =>
 					(filters.status === "ALL" || booking.status === filters.status) &&
-					(filters.branchId === null || booking.branch.id === filters.branchId),
+					(filters.branchId === null ||
+						booking.branch.id === filters.branchId) &&
+					(!filters.date ||
+						String(booking.appointment.startAt).slice(0, 10) === filters.date),
 			),
 			isPending: false,
 			error: null,
@@ -104,7 +107,7 @@ describe("ReservationAdminScreen", () => {
 				"Ready",
 			),
 		).toBeInTheDocument();
-		expect(screen.getByText("2 of 2 loaded reservations")).toBeInTheDocument();
+		expect(screen.getByText("2 loaded reservations")).toBeInTheDocument();
 	});
 
 	it("filters by status through the staff list query", async () => {
@@ -118,10 +121,11 @@ describe("ReservationAdminScreen", () => {
 		expect(hooks.useReservations).toHaveBeenLastCalledWith({
 			branchId: null,
 			status: "READY",
+			date: "",
 		});
 	});
 
-	it("filters by appointment date and clears the date", async () => {
+	it("passes the appointment date to the API query and clears it", async () => {
 		const user = userEvent.setup();
 		render(<ReservationAdminScreen />);
 
@@ -129,14 +133,24 @@ describe("ReservationAdminScreen", () => {
 			target: { value: "2026-12-14" },
 		});
 
+		expect(hooks.useReservations).toHaveBeenLastCalledWith({
+			branchId: null,
+			status: "ALL",
+			date: "2026-12-14",
+		});
 		expect(screen.getByText("RSV-PENDING")).toBeInTheDocument();
 		expect(screen.queryByText("RSV-READY")).toBeNull();
-		expect(screen.getByText("1 of 2 loaded reservations")).toBeInTheDocument();
+		expect(screen.getByText("1 loaded reservation")).toBeInTheDocument();
 
 		await user.click(screen.getByRole("button", { name: "Clear date" }));
 
+		expect(hooks.useReservations).toHaveBeenLastCalledWith({
+			branchId: null,
+			status: "ALL",
+			date: "",
+		});
 		expect(screen.getByText("RSV-READY")).toBeInTheDocument();
-		expect(screen.getByText("2 of 2 loaded reservations")).toBeInTheDocument();
+		expect(screen.getByText("2 loaded reservations")).toBeInTheDocument();
 	});
 
 	it("passes the selected branch to the staff list query", async () => {
@@ -148,6 +162,7 @@ describe("ReservationAdminScreen", () => {
 		expect(hooks.useReservations).toHaveBeenLastCalledWith({
 			branchId: "b2",
 			status: "ALL",
+			date: "",
 		});
 		expect(screen.queryByText("RSV-PENDING")).toBeNull();
 		expect(screen.getByText("RSV-READY")).toBeInTheDocument();

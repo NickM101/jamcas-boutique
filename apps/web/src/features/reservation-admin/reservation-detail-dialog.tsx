@@ -162,6 +162,70 @@ function ItemsSection({ detail }: { detail: ReservationDetail }) {
 	);
 }
 
+function AllocationsSection({ detail }: { detail: ReservationDetail }) {
+	return (
+		<section
+			className="space-y-2"
+			aria-labelledby="reservation-allocations-heading"
+		>
+			<h3
+				id="reservation-allocations-heading"
+				className="text-base font-semibold"
+			>
+				Stock allocations
+			</h3>
+			{detail.allocations.length === 0 ? (
+				<p className="text-muted-foreground border p-3 text-sm">
+					No stock allocations on this reservation.
+				</p>
+			) : (
+				<div className="overflow-x-auto border">
+					<table className="w-full text-sm">
+						<thead>
+							<tr className="border-b text-left">
+								<th scope="col" className="p-2 font-medium">
+									Branch
+								</th>
+								<th scope="col" className="p-2 font-medium">
+									SKU
+								</th>
+								<th scope="col" className="p-2 font-medium">
+									Variant
+								</th>
+								<th scope="col" className="p-2 text-right font-medium">
+									Qty
+								</th>
+								<th scope="col" className="p-2 font-medium">
+									Released
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{detail.allocations.map((allocation) => (
+								<tr key={allocation.id} className="border-b last:border-0">
+									<td className="p-2">{allocation.branchName}</td>
+									<td className="p-2">{allocation.sku}</td>
+									<td className="p-2">
+										{formatVariant(allocation.size, allocation.colour)}
+									</td>
+									<td className="p-2 text-right tabular-nums">
+										{allocation.quantity}
+									</td>
+									<td className="p-2">
+										{allocation.releasedAt
+											? formatDateTime(allocation.releasedAt)
+											: "Held"}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+		</section>
+	);
+}
+
 function HistorySection({ detail }: { detail: ReservationDetail }) {
 	return (
 		<section
@@ -376,6 +440,7 @@ export function ReservationDetailDialog({
 					) : null}
 
 					<ItemsSection detail={detail} />
+					<AllocationsSection detail={detail} />
 					<HistorySection detail={detail} />
 
 					<section className="space-y-3" aria-labelledby="actions-heading">
