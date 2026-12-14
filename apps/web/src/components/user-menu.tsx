@@ -57,6 +57,11 @@ export default function UserMenu() {
 					<DropdownMenuItem onClick={() => router.push("/account/loyalty")}>
 						Loyalty
 					</DropdownMenuItem>
+					<DropdownMenuItem
+						onClick={() => router.push("/account/notifications")}
+					>
+						Notifications
+					</DropdownMenuItem>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						variant="destructive"

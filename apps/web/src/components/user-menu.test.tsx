@@ -35,6 +35,18 @@ describe("UserMenu", () => {
 		expect(push).toHaveBeenCalledWith("/account/loyalty");
 	});
 
+	it("opens the notifications page from the account menu", async () => {
+		const user = userEvent.setup();
+		render(<UserMenu />);
+
+		await user.click(screen.getByRole("button", { name: "Amina" }));
+		await user.click(
+			await screen.findByRole("menuitem", { name: "Notifications" }),
+		);
+
+		expect(push).toHaveBeenCalledWith("/account/notifications");
+	});
+
 	it("opens the measurements page from the account menu", async () => {
 		const user = userEvent.setup();
 		render(<UserMenu />);

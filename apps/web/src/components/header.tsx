@@ -2,6 +2,7 @@
 import Link from "next/link";
 
 import { useCart } from "@/features/checkout/cart-context";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 
 import { ModeToggle } from "./mode-toggle";
 import UserMenu from "./user-menu";
@@ -56,6 +57,7 @@ export default function Header() {
 							</span>
 						) : null}
 					</Link>
+					<NotificationBell />
 					<ModeToggle />
 					<UserMenu />
 				</div>
