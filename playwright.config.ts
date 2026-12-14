@@ -111,12 +111,7 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			// Same entry point as `bun run dev` in apps/server, but preloaded so
-			// varlock's leak detector does not reject product-image URLs built
-			// from the (public) BETTER_AUTH_URL. See e2e/varlock-prevent-leaks.ts.
-			command:
-				"bun --preload ../../e2e/varlock-prevent-leaks.ts --hot src/index.ts",
-			cwd: "apps/server",
+			command: "bun run --cwd apps/server dev",
 			url: "http://localhost:3000",
 			reuseExistingServer: !process.env.CI,
 			timeout: 180_000,
