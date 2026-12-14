@@ -23,6 +23,11 @@ import { appRouter } from "./routers/index";
  * requiring varlock in the API package.
  */
 export function resolveDatabaseUrl(): string {
+	// Tests must never truncate the development database: prefer an explicit
+	// test database from the environment or the local env files.
+	if (process.env.TEST_DATABASE_URL) {
+		return process.env.TEST_DATABASE_URL;
+	}
 	if (process.env.DATABASE_URL) {
 		return process.env.DATABASE_URL;
 	}
@@ -33,9 +38,14 @@ export function resolveDatabaseUrl(): string {
 	];
 	for (const file of candidates) {
 		try {
-			const match = readFileSync(file, "utf8").match(/^DATABASE_URL=(.+)$/m);
-			if (match?.[1]) {
-				return match[1].trim();
+			const contents = readFileSync(file, "utf8");
+			const test = contents.match(/^TEST_DATABASE_URL=(.+)$/m);
+			if (test?.[1]) {
+				return test[1].trim();
+			}
+			const development = contents.match(/^DATABASE_URL=(.+)$/m);
+			if (development?.[1]) {
+				return development[1].trim();
 			}
 		} catch {
 			// Try the next candidate.

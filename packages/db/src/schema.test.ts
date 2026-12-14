@@ -1,6 +1,8 @@
 import "varlock/auto-load";
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { count, sql } from "drizzle-orm";
 
 import { ENV } from "./env";
@@ -31,7 +33,27 @@ import {
 } from "./schema/reservations";
 import { seed } from "./seed";
 
-const db = createDb(ENV);
+/**
+ * Prefer an explicit test database so running tests never truncates the
+ * seeded development database. Falls back to DATABASE_URL for CI.
+ */
+function resolveTestDatabaseUrl(): string {
+	if (process.env.TEST_DATABASE_URL) {
+		return process.env.TEST_DATABASE_URL;
+	}
+	try {
+		const contents = readFileSync(join(import.meta.dir, "../.env"), "utf8");
+		const match = contents.match(/^TEST_DATABASE_URL=(.+)$/m);
+		if (match?.[1]) {
+			return match[1].trim();
+		}
+	} catch {
+		// No local env file; use the loaded environment below.
+	}
+	return process.env.DATABASE_URL ?? ENV.DATABASE_URL;
+}
+
+const db = createDb({ DATABASE_URL: resolveTestDatabaseUrl() });
 
 beforeEach(async () => {
 	await db.execute(sql`

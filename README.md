@@ -153,8 +153,11 @@ For more details, see the guide on [Deploying to Vercel](https://www.better-t-st
 - `bun run test` runs every package suite through Turborepo: unit/component tests
   (Vitest + Testing Library in `apps/web`), database constraint tests, API
   authorization and transaction tests, and media tests. The database-backed
-  suites need a reachable PostgreSQL `DATABASE_URL` with migrations applied;
-  they run serialized because they share and truncate the same database.
+  suites need a reachable PostgreSQL URL with migrations applied and run
+  serialized because they truncate tables. Set `TEST_DATABASE_URL` to keep them
+  off your seeded development database (recommended; they fall back to
+  `DATABASE_URL`). Prepare it once with
+  `DATABASE_URL=<test-url> bun run --cwd packages/db db:migrate`.
 - `bun run test:e2e` runs Playwright against the real stack (API on 3000, web on
   3001). Install browsers once with `bunx playwright install chromium`, apply
   migrations, and seed the database first.
