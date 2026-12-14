@@ -13,6 +13,7 @@ export const relations = {
 	...schema.loyaltyRelations,
 	...schema.notificationRelations,
 	...schema.reservationsRelations,
+	...schema.returnsRelations,
 	...schema.salesRelations,
 	...schema.authRelations,
 };

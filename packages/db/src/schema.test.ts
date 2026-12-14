@@ -43,6 +43,12 @@ import {
 	reservations,
 } from "./schema/reservations";
 import {
+	refunds,
+	returnItems,
+	returnStatusHistory,
+	returns,
+} from "./schema/returns";
+import {
 	paymentEvents,
 	payments,
 	saleItems,
@@ -78,6 +84,10 @@ beforeEach(async () => {
 		TRUNCATE TABLE
 			"notifications",
 			"audit_logs",
+			"refunds",
+			"return_status_history",
+			"return_items",
+			"returns",
 			"loyalty_transactions",
 			"loyalty_accounts",
 			"loyalty_rules",
@@ -120,6 +130,10 @@ afterAll(async () => {
 		TRUNCATE TABLE
 			"notifications",
 			"audit_logs",
+			"refunds",
+			"return_status_history",
+			"return_items",
+			"returns",
 			"loyalty_transactions",
 			"loyalty_accounts",
 			"loyalty_rules",
@@ -343,8 +357,40 @@ async function createSaleFixture() {
 	return { branch, variant, customer, profile, sale };
 }
 
-/** Customer profile for measurement and engagement constraint tests. */
-async function createProfileFixture() {
+/** Sale with one line plus a requested return, for return/refund constraints. */
+async function createReturnFixture() {
+	const { branch, variant, customer, profile, sale } =
+		await createSaleFixture();
+	const line = one(
+		await db
+			.insert(saleItems)
+			.values({
+				saleId: sale.id,
+				variantId: variant.id,
+				quantity: 2,
+				unitPriceMinor: 1_000,
+				lineTotalMinor: 2_000,
+				skuSnapshot: "SKU-001",
+				productNameSnapshot: "Aurora Maxi Dress",
+			})
+			.returning(),
+	);
+	const ret = one(
+		await db
+			.insert(returns)
+			.values({
+				reference: "RET-20261214-00000001",
+				saleId: sale.id,
+				branchId: branch.id,
+				customerProfileId: profile.id,
+				reason: "Does not fit",
+			})
+			.returning(),
+	);
+	return { branch, variant, customer, profile, sale, line, ret };
+}
+
+/** Customer profile for measurement and engagement constraint tests. */ async function createProfileFixture() {
 	const customer = await createAuthUser("engagement-customer");
 	const profile = one(
 		await db
@@ -1246,6 +1292,248 @@ describe("sale status history append-only guard", () => {
 			{
 				errno: "23514",
 				constraint: "sale_status_history_transition_check",
+			},
+		);
+	});
+});
+
+describe("return and refund constraints", () => {
+	test("rejects a duplicate return reference", async () => {
+		const { branch, sale } = await createReturnFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(returns)
+					.values({
+						reference: "RET-20261214-00000001",
+						saleId: sale.id,
+						branchId: branch.id,
+						reason: "Duplicate",
+					})
+					.returning(),
+			{ errno: "23505", constraint: "returns_reference_key" },
+		);
+	});
+
+	test("rejects a return item whose refund is not unit times quantity", async () => {
+		const { ret, line, variant } = await createReturnFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(returnItems)
+					.values({
+						returnId: ret.id,
+						saleItemId: line.id,
+						variantId: variant.id,
+						quantity: 2,
+						condition: "SELLABLE",
+						unitRefundMinor: 500,
+						refundMinor: 999,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "return_items_refund_total_check" },
+		);
+	});
+
+	test("rejects a zero return quantity", async () => {
+		const { ret, line, variant } = await createReturnFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(returnItems)
+					.values({
+						returnId: ret.id,
+						saleItemId: line.id,
+						variantId: variant.id,
+						quantity: 0,
+						condition: "SELLABLE",
+						unitRefundMinor: 0,
+						refundMinor: 0,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "return_items_quantity_positive_check" },
+		);
+	});
+
+	test("rejects the same sale item twice in one return", async () => {
+		const { ret, line, variant } = await createReturnFixture();
+		const item = {
+			returnId: ret.id,
+			saleItemId: line.id,
+			variantId: variant.id,
+			quantity: 1,
+			condition: "SELLABLE" as const,
+			unitRefundMinor: 1_000,
+			refundMinor: 1_000,
+		};
+		await db.insert(returnItems).values(item);
+
+		await expectDbError(() => db.insert(returnItems).values(item).returning(), {
+			errno: "23505",
+			constraint: "return_items_return_sale_item_key",
+		});
+	});
+
+	test("rejects a non-positive refund and duplicate idempotency keys", async () => {
+		const { sale, ret } = await createReturnFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(refunds)
+					.values({
+						returnId: ret.id,
+						saleId: sale.id,
+						method: "CASH",
+						amountMinor: 0,
+						idempotencyKey: "REFUND:zero",
+					})
+					.returning(),
+			{ errno: "23514", constraint: "refunds_amount_minor_positive_check" },
+		);
+
+		const refund = {
+			returnId: ret.id,
+			saleId: sale.id,
+			method: "CASH" as const,
+			amountMinor: 100,
+			idempotencyKey: "REFUND:duplicate",
+		};
+		await db.insert(refunds).values(refund);
+
+		await expectDbError(() => db.insert(refunds).values(refund).returning(), {
+			errno: "23505",
+			constraint: "refunds_idempotency_key_key",
+		});
+	});
+
+	test("deduplicates provider refund references but allows NULLs", async () => {
+		const { sale, ret } = await createReturnFixture();
+		const refund = {
+			returnId: ret.id,
+			saleId: sale.id,
+			method: "CARD" as const,
+			amountMinor: 100,
+			provider: "PAYSTACK",
+			providerReference: "ps-ref-1",
+		};
+		await db
+			.insert(refunds)
+			.values({ ...refund, idempotencyKey: "REFUND:provider-1" });
+
+		await expectDbError(
+			() =>
+				db
+					.insert(refunds)
+					.values({ ...refund, idempotencyKey: "REFUND:provider-2" })
+					.returning(),
+			{ errno: "23505", constraint: "refunds_provider_reference_key" },
+		);
+
+		// NULL provider references are not constrained by the unique index.
+		await db.insert(refunds).values([
+			{
+				returnId: ret.id,
+				saleId: sale.id,
+				method: "CASH",
+				amountMinor: 100,
+				idempotencyKey: "REFUND:null-1",
+			},
+			{
+				returnId: ret.id,
+				saleId: sale.id,
+				method: "CASH",
+				amountMinor: 100,
+				idempotencyKey: "REFUND:null-2",
+			},
+		]);
+	});
+
+	test("restricts deleting a sale that has a return", async () => {
+		const { sale } = await createReturnFixture();
+
+		await expectDbError(() => db.delete(sales).where(eq(sales.id, sale.id)), {
+			errno: "23001",
+			constraint: "returns_sale_id_sales_id_fkey",
+		});
+	});
+
+	test("cascades items when the return is deleted", async () => {
+		const { ret, line, variant } = await createReturnFixture();
+		await db.insert(returnItems).values({
+			returnId: ret.id,
+			saleItemId: line.id,
+			variantId: variant.id,
+			quantity: 1,
+			condition: "SELLABLE",
+			unitRefundMinor: 1_000,
+			refundMinor: 1_000,
+		});
+
+		await db.delete(returns).where(eq(returns.id, ret.id));
+
+		const [items] = await db
+			.select({ total: count() })
+			.from(returnItems)
+			.where(eq(returnItems.returnId, ret.id));
+		expect(items?.total).toBe(0);
+	});
+});
+
+describe("return status history append-only guard", () => {
+	test("rejects updates and deletes of recorded transitions", async () => {
+		const { ret } = await createReturnFixture();
+		const history = one(
+			await db
+				.insert(returnStatusHistory)
+				.values({
+					returnId: ret.id,
+					fromStatus: null,
+					toStatus: "REQUESTED",
+					reason: "Created",
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.update(returnStatusHistory)
+					.set({ reason: "edited" })
+					.where(sql`${returnStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.delete(returnStatusHistory)
+					.where(sql`${returnStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+	});
+
+	test("rejects a no-op transition row", async () => {
+		const { ret } = await createReturnFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(returnStatusHistory)
+					.values({
+						returnId: ret.id,
+						fromStatus: "APPROVED",
+						toStatus: "APPROVED",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "return_status_history_transition_check",
 			},
 		);
 	});

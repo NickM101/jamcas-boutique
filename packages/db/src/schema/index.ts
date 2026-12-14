@@ -8,4 +8,5 @@ export * from "./inventory";
 export * from "./loyalty";
 export * from "./notifications";
 export * from "./reservations";
+export * from "./returns";
 export * from "./sales";
