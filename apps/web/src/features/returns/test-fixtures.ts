@@ -19,6 +19,8 @@ export function makeSaleForReturn(
 		subtotalMinor: 1_700_000,
 		discountMinor: 0,
 		totalMinor: 1_700_000,
+		loyaltyPointsRequested: 0,
+		loyaltyValueMinor: 0,
 		amountPaidMinor: 1_700_000,
 		balanceDueMinor: 0,
 		discountReason: null,

@@ -44,6 +44,9 @@ const baseSale = {
 	createdAt: "2026-12-14T06:00:00.000Z",
 	expiresAt: "2026-12-14T07:00:00.000Z",
 	totalMinor: 850_000,
+	loyaltyPointsRequested: 0,
+	loyaltyValueMinor: 0,
+	payments: [],
 	branch: { id: "b1", name: "Chuka Main" },
 	items: [
 		{
@@ -191,5 +194,29 @@ describe("CheckoutConfirmation", () => {
 		render(<CheckoutConfirmation reference={baseSale.reference} />);
 
 		expect(screen.getByRole("status")).toHaveTextContent(/The payment failed/);
+	});
+
+	it("shows the loyalty tender and the reduced amount payable", () => {
+		useSaleByReference.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: {
+				...baseSale,
+				status: "PAID",
+				loyaltyPointsRequested: 200,
+				loyaltyValueMinor: 20_000,
+				payments: [
+					{ id: "p1", method: "LOYALTY", amountMinor: 20_000 },
+					{ id: "p2", method: "CARD", amountMinor: 830_000 },
+				],
+			},
+		});
+
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		expect(screen.getByText("Loyalty points (200 pts)")).toBeInTheDocument();
+		expect(screen.getByText("-KES 200")).toBeInTheDocument();
+		expect(screen.getByText("KES 8,300")).toBeInTheDocument();
+		expect(screen.getByText("Merchandise total")).toBeInTheDocument();
 	});
 });

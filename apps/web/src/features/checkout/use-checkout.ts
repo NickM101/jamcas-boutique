@@ -9,6 +9,24 @@ import { useTRPC } from "@/utils/trpc";
  * checkout screens use must live here.
  */
 
+export { useLoyaltySummary } from "@/features/loyalty/use-loyalty";
+
+/**
+ * Signed-in customer's redemption preview for a sale total and points amount:
+ * value, maximum redeemable points and the first rule the request violates.
+ * Only runs when the customer has a balance and the programme has a rule.
+ */
+export function useRedemptionPreview(
+	input: { saleTotalMinor: number; points: number },
+	options: { enabled?: boolean } = {},
+) {
+	const trpc = useTRPC();
+	return useQuery({
+		...trpc.loyalty.redemptionPreview.queryOptions(input),
+		enabled: options.enabled ?? true,
+	});
+}
+
 export function useCheckoutBranches() {
 	const trpc = useTRPC();
 	return useQuery(trpc.catalogue.listBranches.queryOptions());

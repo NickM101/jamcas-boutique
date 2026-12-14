@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import Link from "next/link";
 import { useState } from "react";
+import { formatPoints } from "@/features/loyalty/format";
 import { ReturnRequestAction } from "@/features/returns/return-request-action";
 import { isMockPaymentAttempt } from "./checkout-session";
 import { getCheckoutErrorMessage } from "./errors";
@@ -112,6 +113,20 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 
 	const detail = sale.data;
 	const outcome = confirmPayment.data?.outcome;
+	const loyaltyPaymentMinor = detail.payments
+		.filter((payment) => payment.method === "LOYALTY")
+		.reduce((sum, payment) => sum + payment.amountMinor, 0);
+	const loyaltyValueMinor = Math.max(
+		loyaltyPaymentMinor,
+		detail.loyaltyValueMinor,
+	);
+	const loyaltyPoints =
+		detail.loyaltyPointsRequested > 0 ? detail.loyaltyPointsRequested : null;
+	// A pending sale holds the points without a LOYALTY payment yet; a closed
+	// sale has released them, so only settled or awaiting-payment sales show it.
+	const loyaltyVisible =
+		loyaltyPaymentMinor > 0 ||
+		(isAwaitingPayment(detail.status) && loyaltyValueMinor > 0);
 
 	return (
 		<div className="space-y-5">
@@ -322,11 +337,35 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 					))}
 				</ul>
 				<div className="flex items-center justify-between border-t pt-2 text-sm">
-					<span className="text-muted-foreground">Total</span>
-					<span className="text-base font-semibold">
+					<span className="text-muted-foreground">
+						{loyaltyVisible ? "Merchandise total" : "Total"}
+					</span>
+					<span
+						className={loyaltyVisible ? undefined : "text-base font-semibold"}
+					>
 						{formatMoneyMinor(detail.totalMinor)}
 					</span>
 				</div>
+				{loyaltyVisible ? (
+					<>
+						<div className="flex items-center justify-between text-sm">
+							<span className="text-muted-foreground">
+								Loyalty points
+								{loyaltyPoints ? ` (${formatPoints(loyaltyPoints)} pts)` : ""}
+								{loyaltyPaymentMinor > 0 ? "" : " (reserved)"}
+							</span>
+							<span>-{formatMoneyMinor(loyaltyValueMinor)}</span>
+						</div>
+						<div className="flex items-center justify-between text-sm">
+							<span className="text-muted-foreground">Amount payable</span>
+							<span className="text-base font-semibold">
+								{formatMoneyMinor(
+									Math.max(0, detail.totalMinor - loyaltyValueMinor),
+								)}
+							</span>
+						</div>
+					</>
+				) : null}
 				<p className="text-muted-foreground text-xs">
 					Collection branch: {detail.branch.name}
 				</p>

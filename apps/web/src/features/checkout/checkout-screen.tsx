@@ -15,8 +15,13 @@ import { Textarea } from "@jamcas-boutique/ui/components/textarea";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { formatPoints } from "@/features/loyalty/format";
+import {
+	maxRedeemablePoints,
+	parsePointsInput,
+} from "@/features/loyalty/redemption";
 import { useCart } from "./cart-context";
 import { rememberCheckoutAttempt } from "./checkout-session";
 import { getCheckoutErrorMessage, isUnauthorizedError } from "./errors";
@@ -25,6 +30,8 @@ import {
 	useAccountProfile,
 	useCheckoutBranches,
 	useCreateCheckout,
+	useLoyaltySummary,
+	useRedemptionPreview,
 } from "./use-checkout";
 
 type FormErrors = {
@@ -51,6 +58,78 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 	const [phone, setPhone] = useState<string>();
 	const [notes, setNotes] = useState("");
 	const [formErrors, setFormErrors] = useState<FormErrors>({});
+	const [loyaltyPointsText, setLoyaltyPointsText] = useState("");
+
+	const loyalty = useLoyaltySummary();
+	const loyaltyRule = loyalty.data?.rule ?? null;
+	const loyaltyBalance = loyalty.data?.pointsBalance ?? 0;
+	const showLoyalty = Boolean(loyaltyRule && loyaltyBalance > 0);
+
+	const parsedLoyaltyPoints = parsePointsInput(loyaltyPointsText);
+	const redemption = useRedemptionPreview(
+		{
+			saleTotalMinor: cart.subtotalMinor,
+			points: parsedLoyaltyPoints ?? 0,
+		},
+		{ enabled: showLoyalty },
+	);
+	const maxPoints =
+		redemption.data?.maxRedeemablePoints ??
+		(loyaltyRule
+			? maxRedeemablePoints({
+					balance: loyaltyBalance,
+					totalMinor: cart.subtotalMinor,
+					rule: loyaltyRule,
+				})
+			: 0);
+	const hasLoyaltyInput = loyaltyPointsText.trim() !== "";
+	const loyaltyCheckPending =
+		hasLoyaltyInput &&
+		parsedLoyaltyPoints !== null &&
+		parsedLoyaltyPoints > 0 &&
+		redemption.isPending;
+	const loyaltyError = !hasLoyaltyInput
+		? null
+		: parsedLoyaltyPoints === null
+			? "Enter a whole number of points."
+			: parsedLoyaltyPoints <= 0
+				? "Enter at least one point to redeem."
+				: redemption.isError
+					? "We couldn’t check your points. Try again."
+					: (redemption.data?.reason ?? null);
+	const loyaltyBlocked = loyaltyCheckPending || Boolean(loyaltyError);
+	const appliedPoints =
+		hasLoyaltyInput &&
+		parsedLoyaltyPoints !== null &&
+		parsedLoyaltyPoints > 0 &&
+		!loyaltyBlocked
+			? parsedLoyaltyPoints
+			: 0;
+	const appliedValueMinor =
+		appliedPoints > 0 ? (redemption.data?.valueMinor ?? 0) : 0;
+	const payableMinor = Math.max(0, cart.subtotalMinor - appliedValueMinor);
+
+	// A cart change that shrinks the redeemable maximum must not leave a stale
+	// redemption behind; keep the typed value while it still fits.
+	const previousSubtotal = useRef(cart.subtotalMinor);
+	useEffect(() => {
+		if (previousSubtotal.current === cart.subtotalMinor) {
+			return;
+		}
+		previousSubtotal.current = cart.subtotalMinor;
+		if (!loyaltyRule) {
+			return;
+		}
+		const nextMax = maxRedeemablePoints({
+			balance: loyaltyBalance,
+			totalMinor: cart.subtotalMinor,
+			rule: loyaltyRule,
+		});
+		setLoyaltyPointsText((current) => {
+			const points = parsePointsInput(current);
+			return points !== null && points > 0 && points > nextMax ? "" : current;
+		});
+	}, [cart.subtotalMinor, loyaltyBalance, loyaltyRule]);
 
 	const selectedBranchId = branchId ?? branches.data?.[0]?.id ?? "";
 	const nameValue =
@@ -106,6 +185,9 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 		if (Object.keys(errors).length > 0) {
 			return;
 		}
+		if (loyaltyBlocked) {
+			return;
+		}
 
 		checkout.mutate(
 			{
@@ -117,6 +199,7 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 				fullName: trimmedName,
 				phone: trimmedPhone,
 				notes: notes.trim() || undefined,
+				loyaltyPoints: appliedPoints > 0 ? appliedPoints : undefined,
 				callbackUrl:
 					typeof window === "undefined"
 						? undefined
@@ -276,9 +359,21 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 					))}
 				</ul>
 				<div className="flex items-center justify-between border-t pt-2 text-sm">
-					<span className="text-muted-foreground">Subtotal</span>
+					<span className="text-muted-foreground">Merchandise total</span>
+					<span>{formatMoneyMinor(cart.subtotalMinor)}</span>
+				</div>
+				{appliedPoints > 0 ? (
+					<div className="flex items-center justify-between text-sm">
+						<span className="text-muted-foreground">
+							Loyalty points ({formatPoints(appliedPoints)} pts)
+						</span>
+						<span>-{formatMoneyMinor(appliedValueMinor)}</span>
+					</div>
+				) : null}
+				<div className="flex items-center justify-between text-sm">
+					<span className="text-muted-foreground">Amount payable</span>
 					<span className="text-base font-semibold">
-						{formatMoneyMinor(cart.subtotalMinor)}
+						{formatMoneyMinor(payableMinor)}
 					</span>
 				</div>
 				<Link
@@ -288,6 +383,72 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 					Edit bag
 				</Link>
 			</section>
+
+			{showLoyalty && loyaltyRule ? (
+				<section
+					aria-labelledby="checkout-loyalty-heading"
+					className="space-y-3"
+				>
+					<h2 id="checkout-loyalty-heading" className="text-base font-semibold">
+						Use loyalty points
+					</h2>
+					<div className="flex flex-wrap items-baseline justify-between gap-2">
+						<Label htmlFor="checkout-loyalty-points">Points to use</Label>
+						<span className="text-muted-foreground text-xs">
+							Balance {formatPoints(loyaltyBalance)} points
+						</span>
+					</div>
+					<div className="flex flex-wrap gap-2">
+						<Input
+							id="checkout-loyalty-points"
+							inputMode="numeric"
+							placeholder="0"
+							value={loyaltyPointsText}
+							onChange={(event) => setLoyaltyPointsText(event.target.value)}
+							aria-invalid={Boolean(loyaltyError)}
+							aria-describedby={
+								loyaltyError ? "checkout-loyalty-error" : undefined
+							}
+							className="h-11 flex-1"
+						/>
+						<Button
+							type="button"
+							variant="outline"
+							className="min-h-11"
+							disabled={maxPoints <= 0}
+							onClick={() => setLoyaltyPointsText(String(maxPoints))}
+						>
+							Use max
+						</Button>
+					</div>
+					{parsedLoyaltyPoints !== null &&
+					parsedLoyaltyPoints > 0 &&
+					redemption.data ? (
+						<p className="text-sm" aria-live="polite">
+							{formatPoints(parsedLoyaltyPoints)} points ={" "}
+							{formatMoneyMinor(redemption.data.valueMinor)} off
+						</p>
+					) : null}
+					<p className="text-muted-foreground text-xs">
+						Up to {formatPoints(maxPoints)} points · minimum{" "}
+						{formatPoints(loyaltyRule.minRedeemPoints)} points
+					</p>
+					{loyaltyCheckPending ? (
+						<p role="status" className="text-muted-foreground text-sm">
+							Checking your points…
+						</p>
+					) : null}
+					{loyaltyError ? (
+						<p
+							id="checkout-loyalty-error"
+							role="alert"
+							className="text-destructive text-sm"
+						>
+							{loyaltyError}
+						</p>
+					) : null}
+				</section>
+			) : null}
 
 			<section aria-labelledby="checkout-notes-heading" className="space-y-2">
 				<h2 id="checkout-notes-heading" className="text-base font-semibold">
