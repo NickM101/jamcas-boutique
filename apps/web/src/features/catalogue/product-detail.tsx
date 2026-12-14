@@ -10,6 +10,7 @@ import { useState } from "react";
 import { ProductImage } from "@/components/store/product-image";
 import { SizeGuide } from "@/features/catalogue/size-guide";
 import { VariantBranchSelector } from "@/features/catalogue/variant-branch-selector";
+import { AddToBag } from "@/features/checkout/add-to-bag";
 import { ReserveSection } from "@/features/reservations/reserve-section";
 import {
 	pickVariantForSelection,
@@ -191,6 +192,20 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 						isCheckingAvailability={isCheckingAvailability}
 					/>
 
+					{selectedVariant ? (
+						<AddToBag
+							variant={{
+								variantId: selectedVariant.id,
+								productName: product.name,
+								sku: selectedVariant.sku,
+								size: selectedVariant.size,
+								colour: selectedVariant.colour,
+								unitPriceMinor: price,
+								branchHint: selectedBranch?.name,
+							}}
+						/>
+					) : null}
+
 					<div className="space-y-2">
 						{canReserve && selectedVariant && selectedBranch ? (
 							<ReserveSection
@@ -217,8 +232,8 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 							</button>
 						)}
 						<p className="text-muted-foreground text-xs">
-							Online checkout isn’t available yet. Reservations are free; sign
-							in to book a fitting. Stock shown is live for the selected branch.
+							Checkout online for collection, or reserve a free fitting. Sign in
+							to book a fitting. Stock shown is live for the selected branch.
 						</p>
 					</div>
 

@@ -40,6 +40,16 @@ export default function UserMenu() {
 					<DropdownMenuLabel>My Account</DropdownMenuLabel>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem>{session.user.email}</DropdownMenuItem>
+					<DropdownMenuSeparator />
+					<DropdownMenuItem onClick={() => router.push("/account/orders")}>
+						My orders
+					</DropdownMenuItem>
+					<DropdownMenuItem
+						onClick={() => router.push("/account/reservations")}
+					>
+						My reservations
+					</DropdownMenuItem>
+					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						variant="destructive"
 						onClick={() => {

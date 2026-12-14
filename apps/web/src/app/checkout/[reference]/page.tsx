@@ -1,0 +1,30 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { CheckoutConfirmation } from "@/features/checkout/checkout-confirmation";
+import { authClient } from "@/lib/auth-client";
+
+export default async function CheckoutConfirmationPage({
+	params,
+}: {
+	params: Promise<{ reference: string }>;
+}) {
+	const { reference } = await params;
+
+	const session = await authClient.getSession({
+		fetchOptions: {
+			headers: await headers(),
+			throw: true,
+		},
+	});
+
+	if (!session?.user) {
+		redirect("/login");
+	}
+
+	return (
+		<main className="mx-auto w-full max-w-3xl px-4 py-6">
+			<CheckoutConfirmation reference={reference} />
+		</main>
+	);
+}

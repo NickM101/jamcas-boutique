@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useState } from "react";
 
+import { CartProvider } from "@/features/checkout/cart-context";
 import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 
 import { ThemeProvider } from "./theme-provider";
@@ -22,7 +23,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 		>
 			<QueryClientProvider client={queryClient}>
 				<TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-					{children}
+					<CartProvider>{children}</CartProvider>
 				</TRPCProvider>
 				<ReactQueryDevtools />
 			</QueryClientProvider>
