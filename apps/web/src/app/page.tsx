@@ -1,48 +1,43 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
+import { CatalogueBrowser } from "@/features/catalogue/catalogue-browser";
 
-import { useTRPC } from "@/utils/trpc";
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const TITLE_TEXT = `
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+function first(value: string | string[] | undefined): string {
+	if (Array.isArray(value)) {
+		return value[0] ?? "";
+	}
+	return value ?? "";
+}
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
- `;
-
-export default function Home() {
-	const trpc = useTRPC();
-	const healthCheck = useQuery(trpc.healthCheck.queryOptions());
+export default async function Home({
+	searchParams,
+}: {
+	searchParams: SearchParams;
+}) {
+	const params = await searchParams;
 
 	return (
-		<div className="container mx-auto max-w-3xl px-4 py-2">
-			<pre className="overflow-x-auto font-mono text-sm">{TITLE_TEXT}</pre>
-			<div className="grid gap-6">
-				<section className="rounded-lg border p-4">
-					<h2 className="mb-2 font-medium">API Status</h2>
-					<div className="flex items-center gap-2">
-						<div
-							className={`h-2 w-2 rounded-full ${healthCheck.data ? "bg-green-500" : "bg-red-500"}`}
-						/>
-						<span className="text-muted-foreground text-sm">
-							{healthCheck.isLoading
-								? "Checking..."
-								: healthCheck.data
-									? "Connected"
-									: "Disconnected"}
-						</span>
-					</div>
-				</section>
-			</div>
-		</div>
+		<main className="mx-auto w-full max-w-6xl px-4 py-6">
+			<section className="mb-6 space-y-2">
+				<p className="text-muted-foreground text-xs tracking-widest uppercase">
+					Chuka, Kenya · Two branches
+				</p>
+				<h1 className="text-2xl font-semibold sm:text-3xl">
+					Find your next occasion piece
+				</h1>
+				<p className="text-muted-foreground max-w-2xl text-sm">
+					Ready-made outfits for weddings, church, office and everyday wear.
+					Browse the catalogue, then reserve a free fitting at either branch.
+				</p>
+			</section>
+
+			<CatalogueBrowser
+				initialFilters={{
+					search: first(params.search),
+					occasion: first(params.occasion),
+					category: first(params.category),
+				}}
+			/>
+		</main>
 	);
 }
