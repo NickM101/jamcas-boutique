@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./branches";
 export * from "./catalogue";
 export * from "./customers";
+export * from "./engagement";
 export * from "./inventory";
 export * from "./loyalty";
 export * from "./reservations";

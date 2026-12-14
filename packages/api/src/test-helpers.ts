@@ -78,6 +78,8 @@ export async function resetDatabase(db: Database) {
 			"reservation_items",
 			"reservations",
 			"appointments",
+			"customer_events",
+			"customer_measurement_profiles",
 			"customer_profiles",
 			"branch_settings",
 			"stock_transfer_items",

@@ -7,6 +7,7 @@ export const relations = {
 	...schema.branchRelations,
 	...schema.catalogueRelations,
 	...schema.customerRelations,
+	...schema.engagementRelations,
 	...schema.inventoryRelations,
 	...schema.loyaltyRelations,
 	...schema.reservationsRelations,

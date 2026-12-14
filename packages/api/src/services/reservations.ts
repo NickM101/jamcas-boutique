@@ -27,7 +27,7 @@ import {
 	lte,
 	sql,
 } from "drizzle-orm";
-
+import { recordForProfileBestEffort } from "./engagement";
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
 
@@ -600,7 +600,7 @@ export async function createReservation(
 		a.variantId.localeCompare(b.variantId),
 	);
 
-	return await db.transaction(async (tx) => {
+	const created = await db.transaction(async (tx) => {
 		const settings = await loadBranchSettings(tx, input.branchId);
 		const slot = resolveSlot(settings, input.startAt);
 
@@ -784,6 +784,13 @@ export async function createReservation(
 			items: itemRows,
 		};
 	});
+
+	// Best effort (E-002): never fail a booked reservation over analytics.
+	await recordForProfileBestEffort(db, {
+		customerProfileId: created.customerProfile.id,
+		eventType: "RESERVATION_CREATED",
+	});
+	return created;
 }
 
 /* ------------------------------------------------------------------ */

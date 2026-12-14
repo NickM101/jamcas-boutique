@@ -36,7 +36,7 @@ import {
 	lte,
 	sql,
 } from "drizzle-orm";
-
+import { recordForProfileBestEffort } from "./engagement";
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
 import { earnForSale, redeemForSale } from "./loyalty";
@@ -345,6 +345,23 @@ async function loadSaleItems(
 		.from(saleItems)
 		.where(eq(saleItems.saleId, saleId))
 		.orderBy(asc(saleItems.skuSnapshot));
+}
+
+/**
+ * Record SALE_COMPLETED after the sale transaction commits (E-002). Best
+ * effort: engagement tracking must never fail a completed sale.
+ */
+async function recordSaleCompleted(
+	db: Database,
+	sale: { status: SaleStatus; customerProfileId: string | null },
+) {
+	if (sale.status !== "COMPLETED" || !sale.customerProfileId) {
+		return;
+	}
+	await recordForProfileBestEffort(db, {
+		customerProfileId: sale.customerProfileId,
+		eventType: "SALE_COMPLETED",
+	});
 }
 
 /**
@@ -758,7 +775,8 @@ export async function createPosSale(
 	assertItems(input.items);
 	assertPayments(input.payments);
 
-	return await db.transaction(async (tx) => {
+	let recordCompletedEvent = false;
+	const detail = await db.transaction(async (tx) => {
 		// Serialise retries of the same request so stock is deducted once.
 		await tx.execute(
 			sql`select pg_advisory_xact_lock(hashtext('sale-idempotency'), hashtext(${input.idempotencyKey}))`,
@@ -771,7 +789,6 @@ export async function createPosSale(
 		if (existing) {
 			return await loadSaleDetail(tx, existing.id);
 		}
-
 		const settings = await loadBranchSettings(tx, input.branchId);
 		const sorted = [...input.items].sort((a, b) =>
 			a.variantId.localeCompare(b.variantId),
@@ -882,6 +899,9 @@ export async function createPosSale(
 		if (!sale) {
 			throw new ServiceError("CONFLICT", "Sale could not be created");
 		}
+		// Only a newly created POS sale may emit its completion event; a
+		// retry with the same idempotency key returns the stored sale.
+		recordCompletedEvent = true;
 
 		await tx.insert(saleItems).values(
 			lines.map((line) => ({
@@ -984,6 +1004,11 @@ export async function createPosSale(
 
 		return await loadSaleDetail(tx, sale.id);
 	});
+
+	if (recordCompletedEvent) {
+		await recordSaleCompleted(db, detail);
+	}
+	return detail;
 }
 
 /**
@@ -1007,7 +1032,8 @@ export async function addPosPayment(
 		);
 	}
 
-	return await db.transaction(async (tx) => {
+	let recordCompletedEvent = false;
+	const detail = await db.transaction(async (tx) => {
 		await tx.execute(
 			sql`select pg_advisory_xact_lock(hashtext('sale-payment'), hashtext(${input.idempotencyKey}))`,
 		);
@@ -1102,10 +1128,16 @@ export async function addPosPayment(
 				reason: "POS sale completed",
 			});
 			await earnForSale(tx, sale.id);
+			recordCompletedEvent = true;
 		}
 
 		return await loadSaleDetail(tx, sale.id);
 	});
+
+	if (recordCompletedEvent) {
+		await recordSaleCompleted(db, detail);
+	}
+	return detail;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1545,7 +1577,8 @@ export async function cancelSale(db: Database, input: CancelSaleInput) {
 
 /** Staff marks a PAID online sale COMPLETED when the customer collects it. */
 export async function completeSale(db: Database, input: CompleteSaleInput) {
-	return await db.transaction(async (tx) => {
+	let recordCompletedEvent = false;
+	const completedSale = await db.transaction(async (tx) => {
 		const [sale] = await tx
 			.select()
 			.from(sales)
@@ -1570,6 +1603,7 @@ export async function completeSale(db: Database, input: CompleteSaleInput) {
 			.set({ status: "COMPLETED", completedAt: now })
 			.where(eq(sales.id, sale.id))
 			.returning();
+		recordCompletedEvent = true;
 		await recordHistory(tx, {
 			saleId: sale.id,
 			fromStatus: "PAID",
@@ -1583,8 +1617,12 @@ export async function completeSale(db: Database, input: CompleteSaleInput) {
 		await earnForSale(tx, sale.id);
 		return updated;
 	});
-}
 
+	if (recordCompletedEvent) {
+		await recordSaleCompleted(db, completedSale);
+	}
+	return completedSale;
+}
 /** Latest provider event rows for a sale, for staff reconciliation screens. */
 export async function listPaymentEvents(db: Database, saleId: string) {
 	return await db

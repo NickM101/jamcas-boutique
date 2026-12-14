@@ -3,7 +3,7 @@ import "varlock/auto-load";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { count, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 import { ENV } from "./env";
 import { createDb } from "./index";
@@ -17,7 +17,11 @@ import {
 	products,
 	productVariants,
 } from "./schema/catalogue";
-import { customerProfiles } from "./schema/customers";
+import {
+	customerMeasurementProfiles,
+	customerProfiles,
+} from "./schema/customers";
+import { customerEvents } from "./schema/engagement";
 import {
 	inventory,
 	stockMovements,
@@ -83,6 +87,8 @@ beforeEach(async () => {
 			"reservation_items",
 			"reservations",
 			"appointments",
+			"customer_events",
+			"customer_measurement_profiles",
 			"customer_profiles",
 			"branch_settings",
 			"stock_transfer_items",
@@ -121,6 +127,8 @@ afterAll(async () => {
 			"reservation_items",
 			"reservations",
 			"appointments",
+			"customer_events",
+			"customer_measurement_profiles",
 			"customer_profiles",
 			"branch_settings",
 			"stock_transfer_items",
@@ -327,6 +335,18 @@ async function createSaleFixture() {
 			.returning(),
 	);
 	return { branch, variant, customer, profile, sale };
+}
+
+/** Customer profile for measurement and engagement constraint tests. */
+async function createProfileFixture() {
+	const customer = await createAuthUser("engagement-customer");
+	const profile = one(
+		await db
+			.insert(customerProfiles)
+			.values({ userId: customer.id, fullName: "Engagement Customer" })
+			.returning(),
+	);
+	return { customer, profile };
 }
 
 /** Customer profile + loyalty account for ledger constraint tests. */
@@ -686,6 +706,100 @@ describe("customer profile constraints", () => {
 				db.insert(customerProfiles).values({ userId: customer.id }).returning(),
 			{ errno: "23505", constraint: "customer_profiles_user_id_key" },
 		);
+	});
+});
+
+describe("measurement profile constraints", () => {
+	test("rejects a measurement outside the plausible 20-300 cm range", async () => {
+		const { profile } = await createProfileFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(customerMeasurementProfiles)
+					.values({ customerProfileId: profile.id, bustCm: 19 })
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "customer_measurement_profiles_bust_cm_check",
+			},
+		);
+	});
+
+	test("rejects a snapshot with no measurement at all", async () => {
+		const { profile } = await createProfileFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(customerMeasurementProfiles)
+					.values({ customerProfileId: profile.id, notes: "No values" })
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "customer_measurement_profiles_at_least_one_check",
+			},
+		);
+	});
+
+	test("accepts half-centimetre values inside the range", async () => {
+		const { profile } = await createProfileFixture();
+
+		const row = one(
+			await db
+				.insert(customerMeasurementProfiles)
+				.values({ customerProfileId: profile.id, waistCm: 72.5, unit: "IN" })
+				.returning(),
+		);
+		expect(row.waistCm).toBe(72.5);
+		expect(row.unit).toBe("IN");
+	});
+});
+
+describe("engagement event constraints", () => {
+	test("rejects a search term longer than 100 characters", async () => {
+		const { profile } = await createProfileFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(customerEvents)
+					.values({
+						customerProfileId: profile.id,
+						eventType: "PRODUCT_SEARCH",
+						searchTerm: "x".repeat(101),
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "customer_events_search_term_length_check",
+			},
+		);
+	});
+
+	test("deletes measurements and events when the customer profile is deleted", async () => {
+		const { profile } = await createProfileFixture();
+		await db
+			.insert(customerMeasurementProfiles)
+			.values({ customerProfileId: profile.id, hipsCm: 96 });
+		await db
+			.insert(customerEvents)
+			.values({ customerProfileId: profile.id, eventType: "PRODUCT_VIEW" });
+
+		await db
+			.delete(customerProfiles)
+			.where(eq(customerProfiles.id, profile.id));
+
+		const [measurements] = await db
+			.select({ total: count() })
+			.from(customerMeasurementProfiles)
+			.where(eq(customerMeasurementProfiles.customerProfileId, profile.id));
+		const [events] = await db
+			.select({ total: count() })
+			.from(customerEvents)
+			.where(eq(customerEvents.customerProfileId, profile.id));
+		expect(measurements?.total).toBe(0);
+		expect(events?.total).toBe(0);
 	});
 });
 

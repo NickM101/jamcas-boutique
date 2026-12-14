@@ -1,0 +1,987 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "4369fce3-c5a4-4454-a17d-3d5fde35f396",
+	"prevIds": ["5b11f349-c34e-4f91-8d46-b93f59f10316"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "measurement_unit"],
+			"writes": [
+				"s|enum|public.measurement_unit",
+				"n|enum|public.measurement_unit",
+				"e|enum|public.measurement_unit",
+				"n|type|public.measurement_unit"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "customer_event_type"],
+			"writes": [
+				"s|enum|public.customer_event_type",
+				"n|enum|public.customer_event_type",
+				"e|enum|public.customer_event_type",
+				"n|type|public.customer_event_type"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "customer_measurement_profiles"],
+			"writes": [
+				"s|tbl|public.customer_measurement_profiles",
+				"n|tbl|public.customer_measurement_profiles",
+				"e|tbl|public.customer_measurement_profiles",
+				"n|rel|public.customer_measurement_profiles",
+				"n|type|public.customer_measurement_profiles",
+				"n|rel|public.customer_measurement_profiles_pkey"
+			],
+			"reads": ["n|sch|public", "n|enum|public.measurement_unit"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "customer_events"],
+			"writes": [
+				"s|tbl|public.customer_events",
+				"n|tbl|public.customer_events",
+				"e|tbl|public.customer_events",
+				"n|rel|public.customer_events",
+				"n|type|public.customer_events",
+				"n|rel|public.customer_events_pkey"
+			],
+			"reads": ["n|sch|public", "n|enum|public.customer_event_type"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"customer_profiles",
+				"engagement_opt_out"
+			],
+			"writes": [
+				"s|col|public.customer_profiles.engagement_opt_out",
+				"n|col|public.customer_profiles.engagement_opt_out",
+				"e|col|public.customer_profiles.engagement_opt_out"
+			],
+			"reads": ["n|tbl|public.customer_profiles", "n|sch|public"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"customer_measurement_profiles",
+				"customer_measurement_profiles_customer_recorded_idx"
+			],
+			"writes": [
+				"s|idx|public.customer_measurement_profiles_customer_recorded_idx",
+				"n|idx|public.customer_measurement_profiles_customer_recorded_idx",
+				"e|idx|public.customer_measurement_profiles_customer_recorded_idx",
+				"n|rel|public.customer_measurement_profiles_customer_recorded_idx"
+			],
+			"reads": [
+				"n|tbl|public.customer_measurement_profiles",
+				"n|sch|public",
+				"n|col|public.customer_measurement_profiles.customer_profile_id",
+				"n|col|public.customer_measurement_profiles.recorded_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"customer_events",
+				"customer_events_customer_created_idx"
+			],
+			"writes": [
+				"s|idx|public.customer_events_customer_created_idx",
+				"n|idx|public.customer_events_customer_created_idx",
+				"e|idx|public.customer_events_customer_created_idx",
+				"n|rel|public.customer_events_customer_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|col|public.customer_events.customer_profile_id",
+				"n|col|public.customer_events.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"customer_events",
+				"customer_events_product_idx"
+			],
+			"writes": [
+				"s|idx|public.customer_events_product_idx",
+				"n|idx|public.customer_events_product_idx",
+				"e|idx|public.customer_events_product_idx",
+				"n|rel|public.customer_events_product_idx"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|col|public.customer_events.product_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"customer_events",
+				"customer_events_occasion_idx"
+			],
+			"writes": [
+				"s|idx|public.customer_events_occasion_idx",
+				"n|idx|public.customer_events_occasion_idx",
+				"e|idx|public.customer_events_occasion_idx",
+				"n|rel|public.customer_events_occasion_idx"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|col|public.customer_events.occasion_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"customer_events",
+				"customer_events_category_idx"
+			],
+			"writes": [
+				"s|idx|public.customer_events_category_idx",
+				"n|idx|public.customer_events_category_idx",
+				"e|idx|public.customer_events_category_idx",
+				"n|rel|public.customer_events_category_idx"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|col|public.customer_events.category_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_measurement_profiles"],
+			"writes": [
+				"s|fk|public.customer_measurement_profiles.customer_measurement_profiles_profile_id_fkey",
+				"n|fk|public.customer_measurement_profiles.customer_measurement_profiles_profile_id_fkey",
+				"e|fk|public.customer_measurement_profiles.customer_measurement_profiles_profile_id_fkey",
+				"n|con|public.customer_measurement_profiles.customer_measurement_profiles_profile_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_measurement_profiles",
+				"n|sch|public",
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|col|public.customer_measurement_profiles.customer_profile_id",
+				"n|col|public.customer_profiles.id",
+				"e|uniqueness|public.customer_profiles.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_events"],
+			"writes": [
+				"s|fk|public.customer_events.customer_events_customer_profile_id_customer_profiles_id_fkey",
+				"n|fk|public.customer_events.customer_events_customer_profile_id_customer_profiles_id_fkey",
+				"e|fk|public.customer_events.customer_events_customer_profile_id_customer_profiles_id_fkey",
+				"n|con|public.customer_events.customer_events_customer_profile_id_customer_profiles_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|col|public.customer_events.customer_profile_id",
+				"n|col|public.customer_profiles.id",
+				"e|uniqueness|public.customer_profiles.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_events"],
+			"writes": [
+				"s|fk|public.customer_events.customer_events_product_id_products_id_fkey",
+				"n|fk|public.customer_events.customer_events_product_id_products_id_fkey",
+				"e|fk|public.customer_events.customer_events_product_id_products_id_fkey",
+				"n|con|public.customer_events.customer_events_product_id_products_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.customer_events.product_id",
+				"n|col|public.products.id",
+				"e|uniqueness|public.products.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_events"],
+			"writes": [
+				"s|fk|public.customer_events.customer_events_category_id_categories_id_fkey",
+				"n|fk|public.customer_events.customer_events_category_id_categories_id_fkey",
+				"e|fk|public.customer_events.customer_events_category_id_categories_id_fkey",
+				"n|con|public.customer_events.customer_events_category_id_categories_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|tbl|public.categories",
+				"n|sch|public",
+				"n|col|public.customer_events.category_id",
+				"n|col|public.categories.id",
+				"e|uniqueness|public.categories.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_events"],
+			"writes": [
+				"s|fk|public.customer_events.customer_events_occasion_id_occasions_id_fkey",
+				"n|fk|public.customer_events.customer_events_occasion_id_occasions_id_fkey",
+				"e|fk|public.customer_events.customer_events_occasion_id_occasions_id_fkey",
+				"n|con|public.customer_events.customer_events_occasion_id_occasions_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_events",
+				"n|sch|public",
+				"n|tbl|public.occasions",
+				"n|sch|public",
+				"n|col|public.customer_events.occasion_id",
+				"n|col|public.occasions.id",
+				"e|uniqueness|public.occasions.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "customer_measurement_profiles",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "customer_events",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "measurement_unit",
+				"values": ["CM", "IN"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "customer_event_type",
+				"values": [
+					"PRODUCT_VIEW",
+					"PRODUCT_SEARCH",
+					"OCCASION_VIEW",
+					"CATEGORY_VIEW",
+					"RESERVATION_CREATED",
+					"SALE_COMPLETED"
+				],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_profile_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "unit",
+				"type": "measurement_unit",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'CM'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "bust_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "waist_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "hips_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "height_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "inseam_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "shoulder_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "sleeve_cm",
+				"type": "numeric(5,1)",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "notes",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "recorded_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "engagement_opt_out",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "false",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_profile_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "event_type",
+				"type": "customer_event_type",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "product_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "category_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "occasion_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "search_term",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_customer_recorded_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "customer_profile_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "recorded_at",
+						"isExpression": false,
+						"asc": false,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_customer_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "customer_profile_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_product_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "product_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_occasion_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "occasion_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_category_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "category_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_profile_id_fkey",
+				"nameExplicit": true,
+				"columns": ["customer_profile_id"],
+				"schemaTo": "public",
+				"tableTo": "customer_profiles",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_customer_profile_id_customer_profiles_id_fkey",
+				"nameExplicit": false,
+				"columns": ["customer_profile_id"],
+				"schemaTo": "public",
+				"tableTo": "customer_profiles",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_product_id_products_id_fkey",
+				"nameExplicit": false,
+				"columns": ["product_id"],
+				"schemaTo": "public",
+				"tableTo": "products",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_category_id_categories_id_fkey",
+				"nameExplicit": false,
+				"columns": ["category_id"],
+				"schemaTo": "public",
+				"tableTo": "categories",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_occasion_id_occasions_id_fkey",
+				"nameExplicit": false,
+				"columns": ["occasion_id"],
+				"schemaTo": "public",
+				"tableTo": "occasions",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_bust_cm_check",
+				"value": "\"bust_cm\" IS NULL OR (\"bust_cm\" >= 20 AND \"bust_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_waist_cm_check",
+				"value": "\"waist_cm\" IS NULL OR (\"waist_cm\" >= 20 AND \"waist_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_hips_cm_check",
+				"value": "\"hips_cm\" IS NULL OR (\"hips_cm\" >= 20 AND \"hips_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_height_cm_check",
+				"value": "\"height_cm\" IS NULL OR (\"height_cm\" >= 20 AND \"height_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_inseam_cm_check",
+				"value": "\"inseam_cm\" IS NULL OR (\"inseam_cm\" >= 20 AND \"inseam_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_shoulder_cm_check",
+				"value": "\"shoulder_cm\" IS NULL OR (\"shoulder_cm\" >= 20 AND \"shoulder_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_sleeve_cm_check",
+				"value": "\"sleeve_cm\" IS NULL OR (\"sleeve_cm\" >= 20 AND \"sleeve_cm\" <= 300)",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_measurement_profiles",
+				"name": "customer_measurement_profiles_at_least_one_check",
+				"value": "num_nonnulls(\n\t\t\t\t\"bust_cm\",\n\t\t\t\t\"waist_cm\",\n\t\t\t\t\"hips_cm\",\n\t\t\t\t\"height_cm\",\n\t\t\t\t\"inseam_cm\",\n\t\t\t\t\"shoulder_cm\",\n\t\t\t\t\"sleeve_cm\"\n\t\t\t) > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_events",
+				"name": "customer_events_search_term_length_check",
+				"value": "\"search_term\" IS NULL OR char_length(\"search_term\") <= 100",
+				"entityType": "checks"
+			}
+		}
+	]
+}

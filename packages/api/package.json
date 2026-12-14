@@ -7,6 +7,7 @@
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit",
+		"events:cleanup": "bun src/scripts/cleanup-events.ts",
 		"reservations:expire": "bun src/scripts/expire-reservations.ts",
 		"sales:expire": "bun src/scripts/expire-sales.ts",
 		"test": "bun test"
