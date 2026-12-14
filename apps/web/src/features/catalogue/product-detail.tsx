@@ -11,6 +11,7 @@ import { ProductImage } from "@/components/store/product-image";
 import { SizeGuide } from "@/features/catalogue/size-guide";
 import { VariantBranchSelector } from "@/features/catalogue/variant-branch-selector";
 import { AddToBag } from "@/features/checkout/add-to-bag";
+import { useTrackEngagementEvent } from "@/features/engagement/use-engagement";
 import { ReserveSection } from "@/features/reservations/reserve-section";
 import {
 	pickVariantForSelection,
@@ -56,6 +57,13 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 			// Keep the page stable while availability refetches for a new branch.
 			{ placeholderData: (previous) => previous },
 		),
+	);
+
+	// One PRODUCT_VIEW per product opened; the hook dedupes re-renders.
+	useTrackEngagementEvent(
+		productQuery.data
+			? { eventType: "PRODUCT_VIEW", productId: productQuery.data.id }
+			: null,
 	);
 
 	const [selectedVariantId, setSelectedVariantId] = useState<string>();

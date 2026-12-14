@@ -49,6 +49,11 @@ export default function UserMenu() {
 					>
 						My reservations
 					</DropdownMenuItem>
+					<DropdownMenuItem
+						onClick={() => router.push("/account/measurements")}
+					>
+						Measurements
+					</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => router.push("/account/loyalty")}>
 						Loyalty
 					</DropdownMenuItem>

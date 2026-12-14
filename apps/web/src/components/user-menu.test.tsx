@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UserMenu from "./user-menu";
 
@@ -21,6 +21,10 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 describe("UserMenu", () => {
+	beforeEach(() => {
+		push.mockReset();
+	});
+
 	it("opens the loyalty page from the account menu", async () => {
 		const user = userEvent.setup();
 		render(<UserMenu />);
@@ -29,5 +33,17 @@ describe("UserMenu", () => {
 		await user.click(await screen.findByRole("menuitem", { name: "Loyalty" }));
 
 		expect(push).toHaveBeenCalledWith("/account/loyalty");
+	});
+
+	it("opens the measurements page from the account menu", async () => {
+		const user = userEvent.setup();
+		render(<UserMenu />);
+
+		await user.click(screen.getByRole("button", { name: "Amina" }));
+		await user.click(
+			await screen.findByRole("menuitem", { name: "Measurements" }),
+		);
+
+		expect(push).toHaveBeenCalledWith("/account/measurements");
 	});
 });

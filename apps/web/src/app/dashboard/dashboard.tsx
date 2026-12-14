@@ -8,16 +8,19 @@ import {
 	CardTitle,
 } from "@jamcas-boutique/ui/components/card";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
+import type { Route } from "next";
 import Link from "next/link";
 import { formatPoints } from "@/features/loyalty/format";
 import { formatAppointmentDateTime } from "@/features/reservations/format";
 import { RESERVATION_STATUS_LABELS } from "@/features/reservations/status";
 import type { ReservationStatus } from "@/features/reservations/types";
 import type { authClient } from "@/lib/auth-client";
+import { formatKes } from "@/lib/money";
 
 import {
 	useAccountOverview,
 	useDashboardLoyalty,
+	useDashboardRecommendations,
 	useDashboardReservations,
 } from "./use-dashboard";
 
@@ -63,6 +66,7 @@ export default function Dashboard({
 	const account = useAccountOverview();
 	const reservations = useDashboardReservations();
 	const loyalty = useDashboardLoyalty();
+	const recommendations = useDashboardRecommendations();
 
 	const roles = account.data?.roles ?? [];
 	const activeReservation = (reservations.data ?? []).find((reservation) =>
@@ -207,6 +211,49 @@ export default function Dashboard({
 						>
 							View loyalty
 						</Link>
+					</CardContent>
+				</Card>
+
+				<Card>
+					<CardHeader>
+						<CardTitle>Recommended for you</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-3">
+						{recommendations.isPending ? (
+							<div role="status" aria-busy="true">
+								<Skeleton className="h-20 w-full" />
+							</div>
+						) : recommendations.isError ? (
+							<ErrorState
+								message={recommendations.error.message}
+								onRetry={() => recommendations.refetch()}
+							/>
+						) : recommendations.data.length === 0 ? (
+							<p className="text-muted-foreground text-sm">
+								Browse a few pieces and we will suggest styles that suit you.
+							</p>
+						) : (
+							<ul className="space-y-3 text-sm">
+								{recommendations.data.map((item) => (
+									<li key={item.productId} className="space-y-1">
+										<div className="flex flex-wrap items-baseline justify-between gap-2">
+											<Link
+												href={`/products/${item.styleNumber}` as Route}
+												className="font-medium underline-offset-4 hover:underline"
+											>
+												{item.name}
+											</Link>
+											<span className="tabular-nums">
+												{formatKes(item.priceMinor)}
+											</span>
+										</div>
+										<p className="text-muted-foreground text-xs">
+											{item.reason}
+										</p>
+									</li>
+								))}
+							</ul>
+						)}
 					</CardContent>
 				</Card>
 			</div>

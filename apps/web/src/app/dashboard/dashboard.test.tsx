@@ -5,17 +5,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Dashboard from "./dashboard";
 
-const { useAccountOverview, useDashboardReservations, useDashboardLoyalty } =
-	vi.hoisted(() => ({
-		useAccountOverview: vi.fn(),
-		useDashboardReservations: vi.fn(),
-		useDashboardLoyalty: vi.fn(),
-	}));
+const {
+	useAccountOverview,
+	useDashboardReservations,
+	useDashboardLoyalty,
+	useDashboardRecommendations,
+} = vi.hoisted(() => ({
+	useAccountOverview: vi.fn(),
+	useDashboardReservations: vi.fn(),
+	useDashboardLoyalty: vi.fn(),
+	useDashboardRecommendations: vi.fn(),
+}));
 
 vi.mock("./use-dashboard", () => ({
 	useAccountOverview,
 	useDashboardReservations,
 	useDashboardLoyalty,
+	useDashboardRecommendations,
 }));
 
 vi.mock("next/link", () => ({
@@ -61,10 +67,12 @@ function mockQueries({
 	account,
 	reservations,
 	loyalty,
+	recommendations,
 }: {
 	account?: Record<string, unknown>;
 	reservations?: Record<string, unknown>;
 	loyalty?: Record<string, unknown>;
+	recommendations?: Record<string, unknown>;
 } = {}) {
 	useAccountOverview.mockReturnValue(
 		account ?? {
@@ -83,6 +91,9 @@ function mockQueries({
 			data: { pointsBalance: 0, rule: null, transactions: [] },
 		},
 	);
+	useDashboardRecommendations.mockReturnValue(
+		recommendations ?? { isPending: false, isError: false, data: [] },
+	);
 }
 
 describe("Dashboard", () => {
@@ -90,6 +101,7 @@ describe("Dashboard", () => {
 		useAccountOverview.mockReset();
 		useDashboardReservations.mockReset();
 		useDashboardLoyalty.mockReset();
+		useDashboardRecommendations.mockReset();
 	});
 
 	it("greets the signed-in user", () => {
@@ -164,11 +176,12 @@ describe("Dashboard", () => {
 			account: { isPending: true },
 			reservations: { isPending: true },
 			loyalty: { isPending: true },
+			recommendations: { isPending: true },
 		});
 
 		render(<Dashboard session={session} />);
 
-		expect(screen.getAllByRole("status")).toHaveLength(3);
+		expect(screen.getAllByRole("status")).toHaveLength(4);
 	});
 
 	it("shows the loyalty balance with a link to the loyalty page", () => {
@@ -236,6 +249,66 @@ describe("Dashboard", () => {
 		render(<Dashboard session={session} />);
 
 		expect(screen.getByText("Database unavailable")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		expect(refetch).toHaveBeenCalledOnce();
+	});
+
+	it("shows recommendations with reason, price and product link", () => {
+		mockQueries({
+			recommendations: {
+				isPending: false,
+				isError: false,
+				data: [
+					{
+						productId: "p1",
+						name: "Aurora Maxi Dress",
+						styleNumber: "JB-DR-001",
+						priceMinor: 850_000,
+						reason: "Because you viewed this style",
+					},
+				],
+			},
+		});
+
+		render(<Dashboard session={session} />);
+
+		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
+		expect(
+			screen.getByText("Because you viewed this style"),
+		).toBeInTheDocument();
+		expect(screen.getByText("KES 8,500")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Aurora Maxi Dress" }),
+		).toHaveAttribute("href", "/products/JB-DR-001");
+	});
+
+	it("shows a recommendations empty state", () => {
+		mockQueries();
+
+		render(<Dashboard session={session} />);
+
+		expect(
+			screen.getByText(
+				"Browse a few pieces and we will suggest styles that suit you.",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("shows a recommendations error with retry", async () => {
+		const user = userEvent.setup();
+		const refetch = vi.fn();
+		mockQueries({
+			recommendations: {
+				isPending: false,
+				isError: true,
+				error: new Error("Recommendations unavailable"),
+				refetch,
+			},
+		});
+
+		render(<Dashboard session={session} />);
+
+		expect(screen.getByText("Recommendations unavailable")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Try again" }));
 		expect(refetch).toHaveBeenCalledOnce();
 	});

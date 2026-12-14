@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 
 import { CatalogueFilters } from "@/features/catalogue/catalogue-filters";
 import { CatalogueListing } from "@/features/catalogue/catalogue-listing";
+import { useTrackEngagementEvent } from "@/features/engagement/use-engagement";
 import { type CatalogueFiltersValue, catalogueHref } from "@/lib/catalogue";
 import { useTRPC } from "@/utils/trpc";
 
@@ -40,7 +41,23 @@ export function OccasionBrowser({
 	const categories = useQuery(trpc.catalogue.listCategories.queryOptions());
 
 	const occasion = occasions.data?.find((item) => item.slug === occasionSlug);
+	const categoryId = categories.data?.find(
+		(category) => category.slug === initialFilters.category,
+	)?.id;
 	const pathname = `/occasions/${occasionSlug}`;
+
+	// Browsing events for signed-in customers; guests are ignored by the hook.
+	useTrackEngagementEvent(
+		occasion ? { eventType: "OCCASION_VIEW", occasionId: occasion.id } : null,
+	);
+	useTrackEngagementEvent(
+		categoryId ? { eventType: "CATEGORY_VIEW", categoryId } : null,
+	);
+	useTrackEngagementEvent(
+		initialFilters.search
+			? { eventType: "PRODUCT_SEARCH", searchTerm: initialFilters.search }
+			: null,
+	);
 
 	const updateFilters = (next: CatalogueFiltersValue) => {
 		router.push(catalogueHref(pathname, next) as Route);

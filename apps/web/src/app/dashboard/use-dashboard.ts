@@ -20,3 +20,9 @@ export function useDashboardLoyalty() {
 	const trpc = useTRPC();
 	return useQuery(trpc.loyalty.me.queryOptions());
 }
+
+/** Explainable, in-stock recommendations for the dashboard card. */
+export function useDashboardRecommendations() {
+	const trpc = useTRPC();
+	return useQuery(trpc.engagement.recommendations.queryOptions({ limit: 4 }));
+}
