@@ -2,7 +2,7 @@ import "varlock/auto-load";
 
 import { ENV } from "./env";
 import { createDb, type Database } from "./index";
-import { branches } from "./schema/branches";
+import { branches, branchSettings } from "./schema/branches";
 import {
 	categories,
 	occasions,
@@ -202,6 +202,27 @@ export async function seed(db: Database) {
 				});
 		}
 
+		// Branch operating defaults (R-001, R-003). Existing settings are never
+		// reset by re-seeding, so local configuration survives.
+		for (const [index] of branchSeed.entries()) {
+			await tx
+				.insert(branchSettings)
+				.values({
+					id: seedId(7, index),
+					branchId: branchIds[index] ?? seedId(1, index),
+					timezone: "Africa/Nairobi",
+					openingTime: "09:00",
+					closingTime: "18:00",
+					closedWeekdays: [0],
+					appointmentSlotMinutes: 45,
+					fittingCapacity: 2,
+					holdGraceMinutes: 30,
+					pendingExpiryHours: 24,
+					requiresReservationConfirmation: false,
+				})
+				.onConflictDoNothing();
+		}
+
 		const categoryIds = new Map<string, string>();
 		for (const [index, category] of categorySeed.entries()) {
 			const id = seedId(2, index);
@@ -331,7 +352,7 @@ if (import.meta.main) {
 	try {
 		await seed(db);
 		console.log(
-			"Seed complete: 2 branches, 5 categories, 5 occasions, 6 products, 12 variants, 24 inventory rows, 13 product-occasion links.",
+			"Seed complete: 2 branches, 2 branch settings, 5 categories, 5 occasions, 6 products, 12 variants, 24 inventory rows, 13 product-occasion links.",
 		);
 	} finally {
 		await db.$client.close();

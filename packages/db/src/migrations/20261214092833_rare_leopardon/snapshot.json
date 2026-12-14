@@ -1,0 +1,2152 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "22458a3c-75a5-4f95-ab4b-52e10390a57d",
+	"prevIds": ["f7ccc44f-0c13-42fd-bbd7-16f902b8dbf4"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "appointment_status"],
+			"writes": [
+				"s|enum|public.appointment_status",
+				"n|enum|public.appointment_status",
+				"e|enum|public.appointment_status",
+				"n|type|public.appointment_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "reservation_item_status"],
+			"writes": [
+				"s|enum|public.reservation_item_status",
+				"n|enum|public.reservation_item_status",
+				"e|enum|public.reservation_item_status",
+				"n|type|public.reservation_item_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "reservation_status"],
+			"writes": [
+				"s|enum|public.reservation_status",
+				"n|enum|public.reservation_status",
+				"e|enum|public.reservation_status",
+				"n|type|public.reservation_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "branch_settings"],
+			"writes": [
+				"s|tbl|public.branch_settings",
+				"n|tbl|public.branch_settings",
+				"e|tbl|public.branch_settings",
+				"n|rel|public.branch_settings",
+				"n|type|public.branch_settings",
+				"n|rel|public.branch_settings_pkey",
+				"n|rel|public.branch_settings_branch_id_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "customer_profiles"],
+			"writes": [
+				"s|tbl|public.customer_profiles",
+				"n|tbl|public.customer_profiles",
+				"e|tbl|public.customer_profiles",
+				"n|rel|public.customer_profiles",
+				"n|type|public.customer_profiles",
+				"n|rel|public.customer_profiles_pkey",
+				"n|rel|public.customer_profiles_user_id_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "appointments"],
+			"writes": [
+				"s|tbl|public.appointments",
+				"n|tbl|public.appointments",
+				"e|tbl|public.appointments",
+				"n|rel|public.appointments",
+				"n|type|public.appointments",
+				"n|rel|public.appointments_pkey"
+			],
+			"reads": ["n|sch|public", "n|enum|public.appointment_status"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservation_allocations"],
+			"writes": [
+				"s|tbl|public.reservation_allocations",
+				"n|tbl|public.reservation_allocations",
+				"e|tbl|public.reservation_allocations",
+				"n|rel|public.reservation_allocations",
+				"n|type|public.reservation_allocations",
+				"n|rel|public.reservation_allocations_pkey",
+				"n|rel|public.reservation_allocations_item_inventory_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservation_items"],
+			"writes": [
+				"s|tbl|public.reservation_items",
+				"n|tbl|public.reservation_items",
+				"e|tbl|public.reservation_items",
+				"n|rel|public.reservation_items",
+				"n|type|public.reservation_items",
+				"n|rel|public.reservation_items_pkey",
+				"n|rel|public.reservation_items_reservation_variant_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.reservation_item_status"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservation_status_history"],
+			"writes": [
+				"s|tbl|public.reservation_status_history",
+				"n|tbl|public.reservation_status_history",
+				"e|tbl|public.reservation_status_history",
+				"n|rel|public.reservation_status_history",
+				"n|type|public.reservation_status_history",
+				"n|rel|public.reservation_status_history_pkey"
+			],
+			"reads": [
+				"n|sch|public",
+				"n|enum|public.reservation_status",
+				"n|enum|public.reservation_status"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|tbl|public.reservations",
+				"n|tbl|public.reservations",
+				"e|tbl|public.reservations",
+				"n|rel|public.reservations",
+				"n|type|public.reservations",
+				"n|rel|public.reservations_pkey",
+				"n|rel|public.reservations_reference_key",
+				"n|rel|public.reservations_appointment_id_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.reservation_status"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"appointments",
+				"appointments_branch_start_idx"
+			],
+			"writes": [
+				"s|idx|public.appointments_branch_start_idx",
+				"n|idx|public.appointments_branch_start_idx",
+				"e|idx|public.appointments_branch_start_idx",
+				"n|rel|public.appointments_branch_start_idx"
+			],
+			"reads": [
+				"n|tbl|public.appointments",
+				"n|sch|public",
+				"n|col|public.appointments.branch_id",
+				"n|col|public.appointments.start_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"appointments",
+				"appointments_customer_profile_idx"
+			],
+			"writes": [
+				"s|idx|public.appointments_customer_profile_idx",
+				"n|idx|public.appointments_customer_profile_idx",
+				"e|idx|public.appointments_customer_profile_idx",
+				"n|rel|public.appointments_customer_profile_idx"
+			],
+			"reads": [
+				"n|tbl|public.appointments",
+				"n|sch|public",
+				"n|col|public.appointments.customer_profile_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservation_allocations",
+				"reservation_allocations_inventory_idx"
+			],
+			"writes": [
+				"s|idx|public.reservation_allocations_inventory_idx",
+				"n|idx|public.reservation_allocations_inventory_idx",
+				"e|idx|public.reservation_allocations_inventory_idx",
+				"n|rel|public.reservation_allocations_inventory_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocations",
+				"n|sch|public",
+				"n|col|public.reservation_allocations.inventory_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservation_items",
+				"reservation_items_variant_idx"
+			],
+			"writes": [
+				"s|idx|public.reservation_items_variant_idx",
+				"n|idx|public.reservation_items_variant_idx",
+				"e|idx|public.reservation_items_variant_idx",
+				"n|rel|public.reservation_items_variant_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservation_items",
+				"n|sch|public",
+				"n|col|public.reservation_items.variant_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservation_status_history",
+				"reservation_status_history_reservation_created_idx"
+			],
+			"writes": [
+				"s|idx|public.reservation_status_history_reservation_created_idx",
+				"n|idx|public.reservation_status_history_reservation_created_idx",
+				"e|idx|public.reservation_status_history_reservation_created_idx",
+				"n|rel|public.reservation_status_history_reservation_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservation_status_history",
+				"n|sch|public",
+				"n|col|public.reservation_status_history.reservation_id",
+				"n|col|public.reservation_status_history.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservations",
+				"reservations_status_expires_idx"
+			],
+			"writes": [
+				"s|idx|public.reservations_status_expires_idx",
+				"n|idx|public.reservations_status_expires_idx",
+				"e|idx|public.reservations_status_expires_idx",
+				"n|rel|public.reservations_status_expires_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservations.status",
+				"n|col|public.reservations.expires_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"reservations",
+				"reservations_customer_profile_idx"
+			],
+			"writes": [
+				"s|idx|public.reservations_customer_profile_idx",
+				"n|idx|public.reservations_customer_profile_idx",
+				"e|idx|public.reservations_customer_profile_idx",
+				"n|rel|public.reservations_customer_profile_idx"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservations.customer_profile_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "branch_settings"],
+			"writes": [
+				"s|fk|public.branch_settings.branch_settings_branch_id_branches_id_fkey",
+				"n|fk|public.branch_settings.branch_settings_branch_id_branches_id_fkey",
+				"e|fk|public.branch_settings.branch_settings_branch_id_branches_id_fkey",
+				"n|con|public.branch_settings.branch_settings_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.branch_settings",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.branch_settings.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "customer_profiles"],
+			"writes": [
+				"s|fk|public.customer_profiles.customer_profiles_user_id_user_id_fkey",
+				"n|fk|public.customer_profiles.customer_profiles_user_id_user_id_fkey",
+				"e|fk|public.customer_profiles.customer_profiles_user_id_user_id_fkey",
+				"n|con|public.customer_profiles.customer_profiles_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.customer_profiles.user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "appointments"],
+			"writes": [
+				"s|fk|public.appointments.appointments_branch_id_branches_id_fkey",
+				"n|fk|public.appointments.appointments_branch_id_branches_id_fkey",
+				"e|fk|public.appointments.appointments_branch_id_branches_id_fkey",
+				"n|con|public.appointments.appointments_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.appointments",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.appointments.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "appointments"],
+			"writes": [
+				"s|fk|public.appointments.appointments_customer_profile_id_customer_profiles_id_fkey",
+				"n|fk|public.appointments.appointments_customer_profile_id_customer_profiles_id_fkey",
+				"e|fk|public.appointments.appointments_customer_profile_id_customer_profiles_id_fkey",
+				"n|con|public.appointments.appointments_customer_profile_id_customer_profiles_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.appointments",
+				"n|sch|public",
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|col|public.appointments.customer_profile_id",
+				"n|col|public.customer_profiles.id",
+				"e|uniqueness|public.customer_profiles.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_allocations"],
+			"writes": [
+				"s|fk|public.reservation_allocations.reservation_allocations_MkFNvTh7mQqB_fkey",
+				"n|fk|public.reservation_allocations.reservation_allocations_MkFNvTh7mQqB_fkey",
+				"e|fk|public.reservation_allocations.reservation_allocations_MkFNvTh7mQqB_fkey",
+				"n|con|public.reservation_allocations.reservation_allocations_MkFNvTh7mQqB_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocations",
+				"n|sch|public",
+				"n|tbl|public.reservation_items",
+				"n|sch|public",
+				"n|col|public.reservation_allocations.reservation_item_id",
+				"n|col|public.reservation_items.id",
+				"e|uniqueness|public.reservation_items.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_allocations"],
+			"writes": [
+				"s|fk|public.reservation_allocations.reservation_allocations_inventory_id_inventory_id_fkey",
+				"n|fk|public.reservation_allocations.reservation_allocations_inventory_id_inventory_id_fkey",
+				"e|fk|public.reservation_allocations.reservation_allocations_inventory_id_inventory_id_fkey",
+				"n|con|public.reservation_allocations.reservation_allocations_inventory_id_inventory_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocations",
+				"n|sch|public",
+				"n|tbl|public.inventory",
+				"n|sch|public",
+				"n|col|public.reservation_allocations.inventory_id",
+				"n|col|public.inventory.id",
+				"e|uniqueness|public.inventory.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_items"],
+			"writes": [
+				"s|fk|public.reservation_items.reservation_items_reservation_id_reservations_id_fkey",
+				"n|fk|public.reservation_items.reservation_items_reservation_id_reservations_id_fkey",
+				"e|fk|public.reservation_items.reservation_items_reservation_id_reservations_id_fkey",
+				"n|con|public.reservation_items.reservation_items_reservation_id_reservations_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_items",
+				"n|sch|public",
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservation_items.reservation_id",
+				"n|col|public.reservations.id",
+				"e|uniqueness|public.reservations.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_items"],
+			"writes": [
+				"s|fk|public.reservation_items.reservation_items_variant_id_product_variants_id_fkey",
+				"n|fk|public.reservation_items.reservation_items_variant_id_product_variants_id_fkey",
+				"e|fk|public.reservation_items.reservation_items_variant_id_product_variants_id_fkey",
+				"n|con|public.reservation_items.reservation_items_variant_id_product_variants_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_items",
+				"n|sch|public",
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.reservation_items.variant_id",
+				"n|col|public.product_variants.id",
+				"e|uniqueness|public.product_variants.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_status_history"],
+			"writes": [
+				"s|fk|public.reservation_status_history.reservation_status_history_reservation_id_reservations_id_fkey",
+				"n|fk|public.reservation_status_history.reservation_status_history_reservation_id_reservations_id_fkey",
+				"e|fk|public.reservation_status_history.reservation_status_history_reservation_id_reservations_id_fkey",
+				"n|con|public.reservation_status_history.reservation_status_history_reservation_id_reservations_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_status_history",
+				"n|sch|public",
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|col|public.reservation_status_history.reservation_id",
+				"n|col|public.reservations.id",
+				"e|uniqueness|public.reservations.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_status_history"],
+			"writes": [
+				"s|fk|public.reservation_status_history.reservation_status_history_actor_user_id_user_id_fkey",
+				"n|fk|public.reservation_status_history.reservation_status_history_actor_user_id_user_id_fkey",
+				"e|fk|public.reservation_status_history.reservation_status_history_actor_user_id_user_id_fkey",
+				"n|con|public.reservation_status_history.reservation_status_history_actor_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_status_history",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.reservation_status_history.actor_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|fk|public.reservations.reservations_appointment_id_appointments_id_fkey",
+				"n|fk|public.reservations.reservations_appointment_id_appointments_id_fkey",
+				"e|fk|public.reservations.reservations_appointment_id_appointments_id_fkey",
+				"n|con|public.reservations.reservations_appointment_id_appointments_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|tbl|public.appointments",
+				"n|sch|public",
+				"n|col|public.reservations.appointment_id",
+				"n|col|public.appointments.id",
+				"e|uniqueness|public.appointments.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|fk|public.reservations.reservations_customer_profile_id_customer_profiles_id_fkey",
+				"n|fk|public.reservations.reservations_customer_profile_id_customer_profiles_id_fkey",
+				"e|fk|public.reservations.reservations_customer_profile_id_customer_profiles_id_fkey",
+				"n|con|public.reservations.reservations_customer_profile_id_customer_profiles_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|tbl|public.customer_profiles",
+				"n|sch|public",
+				"n|col|public.reservations.customer_profile_id",
+				"n|col|public.customer_profiles.id",
+				"e|uniqueness|public.customer_profiles.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservations"],
+			"writes": [
+				"s|fk|public.reservations.reservations_created_by_user_id_user_id_fkey",
+				"n|fk|public.reservations.reservations_created_by_user_id_user_id_fkey",
+				"e|fk|public.reservations.reservations_created_by_user_id_user_id_fkey",
+				"n|con|public.reservations.reservations_created_by_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservations",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.reservations.created_by_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "branch_settings",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "customer_profiles",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "appointments",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_allocations",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_items",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_status_history",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservations",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "appointment_status",
+				"values": ["SCHEDULED", "COMPLETED", "CANCELLED", "NO_SHOW"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_item_status",
+				"values": ["ALLOCATED", "RELEASED", "CONSUMED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_status",
+				"values": [
+					"PENDING",
+					"CONFIRMED",
+					"READY",
+					"COMPLETED",
+					"CANCELLED",
+					"EXPIRED",
+					"NO_SHOW"
+				],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "timezone",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'Africa/Nairobi'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "opening_time",
+				"type": "time",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'09:00'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "closing_time",
+				"type": "time",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'18:00'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "closed_weekdays",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 1,
+				"default": "'{0}'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "appointment_slot_minutes",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "45",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "fitting_capacity",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "2",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "hold_grace_minutes",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "30",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "pending_expiry_hours",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "24",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "requires_reservation_confirmation",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "false",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "full_name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "phone",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "notes",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "customer_profile_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "start_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "end_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "status",
+				"type": "appointment_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'SCHEDULED'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_item_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "inventory_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "quantity",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "released_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "variant_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "quantity",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "status",
+				"type": "reservation_item_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'ALLOCATED'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "from_status",
+				"type": "reservation_status",
+				"typeSchema": "public",
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "to_status",
+				"type": "reservation_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "actor_user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reason",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reference",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "appointment_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "customer_profile_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "status",
+				"type": "reservation_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'CONFIRMED'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "expires_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "notes",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "created_by_user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_branch_start_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "start_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_customer_profile_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "customer_profile_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_inventory_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "inventory_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_variant_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "variant_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_status_history_reservation_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "reservation_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_status_expires_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "expires_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_customer_profile_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "customer_profile_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "customer_profiles_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_customer_profile_id_customer_profiles_id_fkey",
+				"nameExplicit": false,
+				"columns": ["customer_profile_id"],
+				"schemaTo": "public",
+				"tableTo": "customer_profiles",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_MkFNvTh7mQqB_fkey",
+				"nameExplicit": false,
+				"columns": ["reservation_item_id"],
+				"schemaTo": "public",
+				"tableTo": "reservation_items",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_inventory_id_inventory_id_fkey",
+				"nameExplicit": false,
+				"columns": ["inventory_id"],
+				"schemaTo": "public",
+				"tableTo": "inventory",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_reservation_id_reservations_id_fkey",
+				"nameExplicit": false,
+				"columns": ["reservation_id"],
+				"schemaTo": "public",
+				"tableTo": "reservations",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_variant_id_product_variants_id_fkey",
+				"nameExplicit": false,
+				"columns": ["variant_id"],
+				"schemaTo": "public",
+				"tableTo": "product_variants",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_status_history_reservation_id_reservations_id_fkey",
+				"nameExplicit": false,
+				"columns": ["reservation_id"],
+				"schemaTo": "public",
+				"tableTo": "reservations",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_status_history_actor_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["actor_user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_appointment_id_appointments_id_fkey",
+				"nameExplicit": false,
+				"columns": ["appointment_id"],
+				"schemaTo": "public",
+				"tableTo": "appointments",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_customer_profile_id_customer_profiles_id_fkey",
+				"nameExplicit": false,
+				"columns": ["customer_profile_id"],
+				"schemaTo": "public",
+				"tableTo": "customer_profiles",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_created_by_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["created_by_user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "customer_profiles_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_status_history_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_branch_id_key",
+				"nameExplicit": true,
+				"columns": ["branch_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_item_inventory_key",
+				"nameExplicit": true,
+				"columns": ["reservation_item_id", "inventory_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_reservation_variant_key",
+				"nameExplicit": true,
+				"columns": ["reservation_id", "variant_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "customer_profiles",
+				"name": "customer_profiles_user_id_key",
+				"nameExplicit": false,
+				"columns": ["user_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_reference_key",
+				"nameExplicit": false,
+				"columns": ["reference"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservations",
+				"name": "reservations_appointment_id_key",
+				"nameExplicit": false,
+				"columns": ["appointment_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_appointment_slot_minutes_check",
+				"value": "\"appointment_slot_minutes\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_fitting_capacity_check",
+				"value": "\"fitting_capacity\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_opening_before_closing_check",
+				"value": "\"opening_time\" < \"closing_time\"",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_hold_grace_minutes_check",
+				"value": "\"hold_grace_minutes\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_pending_expiry_hours_check",
+				"value": "\"pending_expiry_hours\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branch_settings",
+				"name": "branch_settings_closed_weekdays_check",
+				"value": "\"closed_weekdays\" <@ '{0,1,2,3,4,5,6}'::integer[]",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "appointments",
+				"name": "appointments_end_after_start_check",
+				"value": "\"end_at\" > \"start_at\"",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocations",
+				"name": "reservation_allocations_quantity_positive_check",
+				"value": "\"quantity\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_items",
+				"name": "reservation_items_quantity_positive_check",
+				"value": "\"quantity\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_status_history",
+				"name": "reservation_status_history_transition_check",
+				"value": "\"from_status\" IS DISTINCT FROM \"to_status\"",
+				"entityType": "checks"
+			}
+		}
+	]
+}

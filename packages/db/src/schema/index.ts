@@ -1,4 +1,6 @@
 export * from "./auth";
 export * from "./branches";
 export * from "./catalogue";
+export * from "./customers";
 export * from "./inventory";
+export * from "./reservations";

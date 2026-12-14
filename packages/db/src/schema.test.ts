@@ -6,7 +6,7 @@ import { count, sql } from "drizzle-orm";
 import { ENV } from "./env";
 import { createDb } from "./index";
 import { user } from "./schema/auth";
-import { branches, userRoles } from "./schema/branches";
+import { branches, branchSettings, userRoles } from "./schema/branches";
 import {
 	categories,
 	occasions,
@@ -15,12 +15,20 @@ import {
 	products,
 	productVariants,
 } from "./schema/catalogue";
+import { customerProfiles } from "./schema/customers";
 import {
 	inventory,
 	stockMovements,
 	stockTransferItems,
 	stockTransfers,
 } from "./schema/inventory";
+import {
+	appointments,
+	reservationAllocations,
+	reservationItems,
+	reservationStatusHistory,
+	reservations,
+} from "./schema/reservations";
 import { seed } from "./seed";
 
 const db = createDb(ENV);
@@ -28,6 +36,13 @@ const db = createDb(ENV);
 beforeEach(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"reservation_status_history",
+			"reservation_allocations",
+			"reservation_items",
+			"reservations",
+			"appointments",
+			"customer_profiles",
+			"branch_settings",
 			"stock_transfer_items",
 			"stock_transfers",
 			"stock_movements",
@@ -51,6 +66,13 @@ beforeEach(async () => {
 afterAll(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"reservation_status_history",
+			"reservation_allocations",
+			"reservation_items",
+			"reservations",
+			"appointments",
+			"customer_profiles",
+			"branch_settings",
 			"stock_transfer_items",
 			"stock_transfers",
 			"stock_movements",
@@ -149,6 +171,82 @@ async function createCatalogueFixture() {
 			.returning(),
 	);
 	return { branch, otherBranch, category, product, variant };
+}
+
+async function createAuthUser(id: string) {
+	return one(
+		await db
+			.insert(user)
+			.values({ id, name: `User ${id}`, email: `${id}@example.com` })
+			.returning(),
+	);
+}
+
+async function createBranch(name = "Chuka Main") {
+	return one(await db.insert(branches).values({ name }).returning());
+}
+
+/**
+ * Catalogue + inventory + signed-in customer + appointment + reservation.
+ * Covers every parent row the reservation tables reference.
+ */
+async function createReservationFixture() {
+	const { branch, variant } = await createCatalogueFixture();
+	const inventoryRow = one(
+		await db
+			.insert(inventory)
+			.values({
+				variantId: variant.id,
+				branchId: branch.id,
+				quantityOnHand: 5,
+				quantityReserved: 2,
+			})
+			.returning(),
+	);
+	const staff = await createAuthUser("staff-1");
+	const customer = await createAuthUser("customer-1");
+	const profile = one(
+		await db
+			.insert(customerProfiles)
+			.values({ userId: customer.id, fullName: "Test Customer" })
+			.returning(),
+	);
+	const startAt = new Date("2026-12-15T09:00:00Z");
+	const endAt = new Date("2026-12-15T09:45:00Z");
+	const appointment = one(
+		await db
+			.insert(appointments)
+			.values({
+				branchId: branch.id,
+				customerProfileId: profile.id,
+				startAt,
+				endAt,
+			})
+			.returning(),
+	);
+	const reservation = one(
+		await db
+			.insert(reservations)
+			.values({
+				reference: "RSV-001",
+				appointmentId: appointment.id,
+				customerProfileId: profile.id,
+				createdByUserId: staff.id,
+			})
+			.returning(),
+	);
+	return {
+		branch,
+		variant,
+		inventoryRow,
+		staff,
+		customer,
+		profile,
+		appointment,
+		reservation,
+		startAt,
+		endAt,
+	};
 }
 
 describe("catalogue constraints", () => {
@@ -423,10 +521,266 @@ describe("user role constraints", () => {
 	});
 });
 
+describe("branch settings constraints", () => {
+	test("allows one settings row per branch", async () => {
+		const branch = await createBranch();
+		await db.insert(branchSettings).values({ branchId: branch.id });
+
+		await expectDbError(
+			() =>
+				db.insert(branchSettings).values({ branchId: branch.id }).returning(),
+			{ errno: "23505", constraint: "branch_settings_branch_id_key" },
+		);
+	});
+
+	test("rejects invalid capacity, slot, grace, expiry and opening hours", async () => {
+		const cases: Array<{
+			values: Partial<typeof branchSettings.$inferInsert>;
+			constraint: string;
+		}> = [
+			{
+				values: { fittingCapacity: 0 },
+				constraint: "branch_settings_fitting_capacity_check",
+			},
+			{
+				values: { appointmentSlotMinutes: 0 },
+				constraint: "branch_settings_appointment_slot_minutes_check",
+			},
+			{
+				values: { holdGraceMinutes: -1 },
+				constraint: "branch_settings_hold_grace_minutes_check",
+			},
+			{
+				values: { pendingExpiryHours: 0 },
+				constraint: "branch_settings_pending_expiry_hours_check",
+			},
+			{
+				values: { openingTime: "18:00", closingTime: "09:00" },
+				constraint: "branch_settings_opening_before_closing_check",
+			},
+			{
+				values: { closedWeekdays: [7] },
+				constraint: "branch_settings_closed_weekdays_check",
+			},
+		];
+
+		for (const [index, testCase] of cases.entries()) {
+			const branch = await createBranch(`Branch ${index}`);
+			await expectDbError(
+				() =>
+					db
+						.insert(branchSettings)
+						.values({ branchId: branch.id, ...testCase.values })
+						.returning(),
+				{ errno: "23514", constraint: testCase.constraint },
+			);
+		}
+	});
+});
+
+describe("customer profile constraints", () => {
+	test("allows one profile per user", async () => {
+		const customer = await createAuthUser("customer-1");
+		await db.insert(customerProfiles).values({ userId: customer.id });
+
+		await expectDbError(
+			() =>
+				db.insert(customerProfiles).values({ userId: customer.id }).returning(),
+			{ errno: "23505", constraint: "customer_profiles_user_id_key" },
+		);
+	});
+});
+
+describe("appointment and reservation constraints", () => {
+	test("rejects an appointment that does not end after it starts", async () => {
+		const { branch, profile, startAt } = await createReservationFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(appointments)
+					.values({
+						branchId: branch.id,
+						customerProfileId: profile.id,
+						startAt,
+						endAt: startAt,
+					})
+					.returning(),
+			{ errno: "23514", constraint: "appointments_end_after_start_check" },
+		);
+	});
+
+	test("rejects a duplicate reservation reference", async () => {
+		const { branch, profile, startAt, endAt } =
+			await createReservationFixture();
+		const secondAppointment = one(
+			await db
+				.insert(appointments)
+				.values({
+					branchId: branch.id,
+					customerProfileId: profile.id,
+					startAt,
+					endAt,
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservations)
+					.values({
+						reference: "RSV-001",
+						appointmentId: secondAppointment.id,
+						customerProfileId: profile.id,
+					})
+					.returning(),
+			{ errno: "23505", constraint: "reservations_reference_key" },
+		);
+	});
+});
+
+describe("reservation item and allocation constraints", () => {
+	test("rejects a reservation item with zero quantity", async () => {
+		const { reservation, variant } = await createReservationFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationItems)
+					.values({
+						reservationId: reservation.id,
+						variantId: variant.id,
+						quantity: 0,
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "reservation_items_quantity_positive_check",
+			},
+		);
+	});
+
+	test("rejects the same variant twice in one reservation", async () => {
+		const { reservation, variant } = await createReservationFixture();
+		await db.insert(reservationItems).values({
+			reservationId: reservation.id,
+			variantId: variant.id,
+			quantity: 1,
+		});
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationItems)
+					.values({
+						reservationId: reservation.id,
+						variantId: variant.id,
+						quantity: 1,
+					})
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "reservation_items_reservation_variant_key",
+			},
+		);
+	});
+
+	test("rejects an allocation with zero quantity", async () => {
+		const { reservation, variant, inventoryRow } =
+			await createReservationFixture();
+		const item = one(
+			await db
+				.insert(reservationItems)
+				.values({
+					reservationId: reservation.id,
+					variantId: variant.id,
+					quantity: 1,
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationAllocations)
+					.values({
+						reservationItemId: item.id,
+						inventoryId: inventoryRow.id,
+						quantity: 0,
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "reservation_allocations_quantity_positive_check",
+			},
+		);
+	});
+});
+
+describe("reservation status history append-only guard", () => {
+	test("rejects updates and deletes of recorded transitions", async () => {
+		const { reservation } = await createReservationFixture();
+		const history = one(
+			await db
+				.insert(reservationStatusHistory)
+				.values({
+					reservationId: reservation.id,
+					fromStatus: null,
+					toStatus: "CONFIRMED",
+					reason: "Created",
+				})
+				.returning(),
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.update(reservationStatusHistory)
+					.set({ reason: "edited" })
+					.where(sql`${reservationStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+
+		await expectDbError(
+			async () => {
+				await db
+					.delete(reservationStatusHistory)
+					.where(sql`${reservationStatusHistory.id} = ${history.id}`);
+			},
+			{ errno: "P0001" },
+		);
+	});
+
+	test("rejects a no-op transition row", async () => {
+		const { reservation } = await createReservationFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(reservationStatusHistory)
+					.values({
+						reservationId: reservation.id,
+						fromStatus: "CONFIRMED",
+						toStatus: "CONFIRMED",
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "reservation_status_history_transition_check",
+			},
+		);
+	});
+});
+
 describe("seed", () => {
 	test("is idempotent and produces the expected row counts", async () => {
 		const counts = async () => ({
 			branches: one(await db.select({ value: count() }).from(branches)).value,
+			branchSettings: one(
+				await db.select({ value: count() }).from(branchSettings),
+			).value,
 			categories: one(await db.select({ value: count() }).from(categories))
 				.value,
 			occasions: one(await db.select({ value: count() }).from(occasions)).value,
@@ -447,6 +801,7 @@ describe("seed", () => {
 
 		expect(first).toEqual({
 			branches: 2,
+			branchSettings: 2,
 			categories: 5,
 			occasions: 5,
 			products: 6,
