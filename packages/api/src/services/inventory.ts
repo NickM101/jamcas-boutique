@@ -118,6 +118,7 @@ export async function listBranchInventory(db: Database, branchId: string) {
 			productId: products.id,
 			productName: products.name,
 			styleNumber: products.styleNumber,
+			slug: products.slug,
 		})
 		.from(inventory)
 		.innerJoin(productVariants, eq(productVariants.id, inventory.variantId))

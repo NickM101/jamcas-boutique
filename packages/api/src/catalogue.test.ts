@@ -65,6 +65,7 @@ async function seedCatalogue() {
 			.insert(products)
 			.values({
 				styleNumber: "JB-DR-001",
+				slug: "aurora-maxi-dress",
 				name: "Aurora Maxi Dress",
 				description: "Flowing emerald maxi dress",
 				categoryId: dresses.id,
@@ -105,6 +106,7 @@ async function seedCatalogue() {
 			.insert(products)
 			.values({
 				styleNumber: "JB-OLD-001",
+				slug: "retired-dress",
 				name: "Retired Dress",
 				categoryId: dresses.id,
 				basePriceMinor: 100_000,
@@ -118,6 +120,7 @@ async function seedCatalogue() {
 			.insert(products)
 			.values({
 				styleNumber: "JB-TP-001",
+				slug: "silk-blouse",
 				name: "Silk Blouse",
 				description: "Ivory silk blouse",
 				categoryId: tops.id,
@@ -209,7 +212,7 @@ describe("public catalogue", () => {
 		expect(result).toEqual([]);
 	});
 
-	test("returns product detail by id and by style-number slug", async () => {
+	test("returns product detail by id, slug and legacy style number", async () => {
 		const fixture = await seedCatalogue();
 
 		const byId = await caller.catalogue.getProduct({ id: fixture.dress.id });
@@ -222,8 +225,18 @@ describe("public catalogue", () => {
 		expect(byId.variants).toHaveLength(1);
 		expect(byId.variants[0]?.sku).toBe("JB-DR-001-M-EMR");
 
-		const bySlug = await caller.catalogue.getProduct({ slug: "jb-dr-001" });
+		const bySlug = await caller.catalogue.getProduct({
+			slug: "aurora-maxi-dress",
+		});
 		expect(bySlug.id).toBe(fixture.dress.id);
+		expect(bySlug.slug).toBe("aurora-maxi-dress");
+
+		// Old style-number links keep resolving, case-insensitively.
+		const byStyleNumber = await caller.catalogue.getProduct({
+			slug: "jb-dr-001",
+		});
+		expect(byStyleNumber.id).toBe(fixture.dress.id);
+		expect(byStyleNumber.slug).toBe("aurora-maxi-dress");
 	});
 
 	test("does not expose an inactive product by id", async () => {

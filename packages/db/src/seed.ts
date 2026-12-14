@@ -58,6 +58,7 @@ const occasionSeed = [
 const productSeed = [
 	{
 		styleNumber: "JB-DR-001",
+		slug: "aurora-maxi-dress",
 		name: "Aurora Maxi Dress",
 		description: "Flowing emerald maxi dress with a fitted bodice.",
 		categorySlug: "dresses",
@@ -85,6 +86,7 @@ const productSeed = [
 	},
 	{
 		styleNumber: "JB-DR-002",
+		slug: "linen-wrap-dress",
 		name: "Linen Wrap Dress",
 		description: "Breathable sand linen wrap dress for daytime wear.",
 		categorySlug: "dresses",
@@ -96,6 +98,7 @@ const productSeed = [
 	},
 	{
 		styleNumber: "JB-TP-001",
+		slug: "silk-blouse",
 		name: "Silk Blouse",
 		description: "Ivory silk blouse with a soft collar.",
 		categorySlug: "tops",
@@ -118,6 +121,7 @@ const productSeed = [
 	},
 	{
 		styleNumber: "JB-BT-001",
+		slug: "high-waist-trousers",
 		name: "High-Waist Trousers",
 		description: "Tailored charcoal high-waist trousers.",
 		categorySlug: "bottoms",
@@ -139,6 +143,7 @@ const productSeed = [
 	},
 	{
 		styleNumber: "JB-AC-001",
+		slug: "beaded-clutch",
 		name: "Beaded Clutch",
 		description: "Hand-beaded gold clutch for evening occasions.",
 		categorySlug: "accessories",
@@ -154,6 +159,7 @@ const productSeed = [
 	},
 	{
 		styleNumber: "JB-AC-002",
+		slug: "church-hat",
 		name: "Church Hat",
 		description: "Structured wide-brim hat for church and formal events.",
 		categorySlug: "accessories",
@@ -270,6 +276,7 @@ export async function seed(db: Database) {
 				.values({
 					id: productId,
 					styleNumber: product.styleNumber,
+					slug: product.slug,
 					name: product.name,
 					description: product.description,
 					categoryId,
@@ -279,6 +286,7 @@ export async function seed(db: Database) {
 					target: products.id,
 					set: {
 						styleNumber: product.styleNumber,
+						slug: product.slug,
 						name: product.name,
 						description: product.description,
 						categoryId,

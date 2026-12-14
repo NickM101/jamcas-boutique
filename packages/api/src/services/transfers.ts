@@ -87,6 +87,7 @@ async function loadItemsByTransfer(db: Database, transferIds: string[]) {
 			productId: products.id,
 			productName: products.name,
 			styleNumber: products.styleNumber,
+			slug: products.slug,
 		})
 		.from(stockTransferItems)
 		.innerJoin(

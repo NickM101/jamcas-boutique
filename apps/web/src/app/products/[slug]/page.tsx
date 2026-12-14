@@ -3,13 +3,13 @@ import { ProductDetail } from "@/features/catalogue/product-detail";
 export default async function ProductPage({
 	params,
 }: {
-	params: Promise<{ styleNumber: string }>;
+	params: Promise<{ slug: string }>;
 }) {
-	const { styleNumber } = await params;
+	const { slug } = await params;
 
 	return (
 		<main className="mx-auto w-full max-w-6xl px-4 py-6">
-			<ProductDetail styleNumber={styleNumber} />
+			<ProductDetail slug={slug} />
 		</main>
 	);
 }

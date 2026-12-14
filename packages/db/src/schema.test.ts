@@ -234,6 +234,7 @@ async function createCatalogueFixture() {
 			.insert(products)
 			.values({
 				styleNumber: "STY-001",
+				slug: "aurora-maxi-dress",
 				name: "Aurora Maxi Dress",
 				categoryId: category.id,
 				basePriceMinor: 850_000,
@@ -432,6 +433,7 @@ describe("catalogue constraints", () => {
 					.insert(products)
 					.values({
 						styleNumber: "STY-001",
+						slug: "duplicate-style",
 						name: "Duplicate style",
 						categoryId: category.id,
 						basePriceMinor: 100,
@@ -439,6 +441,73 @@ describe("catalogue constraints", () => {
 					.returning(),
 			{ errno: "23505", constraint: "products_style_number_key" },
 		);
+	});
+
+	test("rejects a duplicate product slug", async () => {
+		const { category } = await createCatalogueFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(products)
+					.values({
+						styleNumber: "STY-002",
+						slug: "aurora-maxi-dress",
+						name: "Duplicate slug",
+						categoryId: category.id,
+						basePriceMinor: 100,
+					})
+					.returning(),
+			{ errno: "23505", constraint: "products_slug_key" },
+		);
+	});
+
+	test("rejects malformed product slugs", async () => {
+		const { category } = await createCatalogueFixture();
+		const malformed = [
+			"Aurora-Dress",
+			"aurora--dress",
+			"-aurora",
+			"aurora-",
+			"aurora dress",
+			"aurora_dress",
+			"x".repeat(121),
+		];
+
+		for (const [index, slug] of malformed.entries()) {
+			await expectDbError(
+				() =>
+					db
+						.insert(products)
+						.values({
+							styleNumber: `STY-BAD-${index}`,
+							slug,
+							name: `Malformed slug ${index}`,
+							categoryId: category.id,
+							basePriceMinor: 100,
+						})
+						.returning(),
+				{ errno: "23514", constraint: "products_slug_format_check" },
+			);
+		}
+	});
+
+	test("accepts a 120-character lowercase slug with single hyphens", async () => {
+		const { category } = await createCatalogueFixture();
+		const slug = `${"a".repeat(60)}-${"b".repeat(59)}`;
+
+		expect(slug).toHaveLength(120);
+		const [product] = await db
+			.insert(products)
+			.values({
+				styleNumber: "STY-LONG",
+				slug,
+				name: "Long slug",
+				categoryId: category.id,
+				basePriceMinor: 100,
+			})
+			.returning();
+		expect(product?.slug).toBe(slug);
 	});
 
 	test("rejects a duplicate SKU", async () => {

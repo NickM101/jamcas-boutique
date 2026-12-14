@@ -8,7 +8,6 @@ import {
 	CardTitle,
 } from "@jamcas-boutique/ui/components/card";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
-import type { Route } from "next";
 import Link from "next/link";
 import { formatPoints } from "@/features/loyalty/format";
 import { formatAppointmentDateTime } from "@/features/reservations/format";
@@ -16,6 +15,7 @@ import { RESERVATION_STATUS_LABELS } from "@/features/reservations/status";
 import type { ReservationStatus } from "@/features/reservations/types";
 import type { authClient } from "@/lib/auth-client";
 import { formatKes } from "@/lib/money";
+import { productPath } from "@/lib/product-url";
 
 import {
 	useAccountOverview,
@@ -238,7 +238,7 @@ export default function Dashboard({
 									<li key={item.productId} className="space-y-1">
 										<div className="flex flex-wrap items-baseline justify-between gap-2">
 											<Link
-												href={`/products/${item.styleNumber}` as Route}
+												href={productPath(item.slug)}
 												className="font-medium underline-offset-4 hover:underline"
 											>
 												{item.name}

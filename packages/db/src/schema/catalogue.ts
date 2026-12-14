@@ -1,6 +1,7 @@
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
 	boolean,
+	check,
 	foreignKey,
 	index,
 	integer,
@@ -56,6 +57,8 @@ export const products = pgTable(
 	{
 		id: primaryId(),
 		styleNumber: text("style_number").notNull().unique(),
+		/** Canonical public URL identifier; legacy style-number links redirect. */
+		slug: text("slug").notNull().unique(),
 		name: text("name").notNull(),
 		description: text("description"),
 		categoryId: uuid("category_id")
@@ -69,6 +72,10 @@ export const products = pgTable(
 		index("products_category_idx").on(table.categoryId),
 		index("products_active_idx").on(table.active),
 		nonNegativeCheck("products_base_price_minor_check", table.basePriceMinor),
+		check(
+			"products_slug_format_check",
+			sql`char_length(${table.slug}) between 1 and 120 and ${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+		),
 	],
 );
 

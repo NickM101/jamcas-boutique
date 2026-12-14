@@ -1,0 +1,90 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "2925f4b1-11f3-4227-af77-3bf5bef863e4",
+	"prevIds": ["be437673-087c-4172-9e8e-10cc7910f99f"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": ["column", "public", "products", "slug"],
+			"writes": [
+				"s|col|public.products.slug",
+				"n|col|public.products.slug",
+				"e|col|public.products.slug"
+			],
+			"reads": ["n|tbl|public.products", "n|sch|public"]
+		},
+		{
+			"statementType": "add_unique",
+			"statementTarget": ["table", "public", "products"],
+			"writes": [
+				"s|uq|public.products.products_slug_key",
+				"n|uq|public.products.products_slug_key",
+				"e|uq|public.products.products_slug_key",
+				"n|con|public.products.products_slug_key",
+				"n|rel|public.products_slug_key"
+			],
+			"reads": [
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.products.slug"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "products"],
+			"writes": [
+				"s|ck|public.products.products_slug_format_check",
+				"n|ck|public.products.products_slug_format_check",
+				"e|ck|public.products.products_slug_format_check",
+				"n|con|public.products.products_slug_format_check"
+			],
+			"reads": [
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.products.slug"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "slug",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_slug_key",
+				"nameExplicit": false,
+				"columns": ["slug"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_slug_format_check",
+				"value": "char_length(\"slug\") between 1 and 120 and \"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
+				"entityType": "checks"
+			}
+		}
+	]
+}

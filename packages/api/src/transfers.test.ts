@@ -46,6 +46,7 @@ async function seedTransfers() {
 			.insert(products)
 			.values({
 				styleNumber: "JB-DR-001",
+				slug: "aurora-maxi-dress",
 				name: "Aurora Maxi Dress",
 				categoryId: category.id,
 				basePriceMinor: 850_000,

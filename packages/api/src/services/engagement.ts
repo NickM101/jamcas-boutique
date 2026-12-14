@@ -67,6 +67,7 @@ export type Recommendation = {
 	productId: string;
 	name: string;
 	styleNumber: string;
+	slug: string;
 	priceMinor: number;
 	reason: string;
 };
@@ -529,6 +530,7 @@ export async function getRecommendations(
 		productId: product.id,
 		name: product.name,
 		styleNumber: product.styleNumber,
+		slug: product.slug,
 		priceMinor: product.basePriceMinor,
 		reason,
 	}));

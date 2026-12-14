@@ -133,6 +133,50 @@ describe("ProductFormScreen", () => {
 		expect(createProduct.mutate).not.toHaveBeenCalled();
 	});
 
+	it("rejects a malformed slug before submitting", async () => {
+		const user = userEvent.setup();
+		render(<ProductFormScreen />);
+
+		await fillRequiredCreateFields(user);
+		await user.type(screen.getByLabelText("Slug (optional)"), "Aurora Dress!");
+		await user.click(screen.getByRole("button", { name: "Create product" }));
+
+		expect(
+			screen.getByText("Use lowercase letters, numbers and single hyphens."),
+		).toBeInTheDocument();
+		expect(createProduct.mutate).not.toHaveBeenCalled();
+	});
+
+	it("sends an edited slug when saving", async () => {
+		hooks.useAdminProduct.mockReturnValue(queryStub(productDetailFixture()));
+		const user = userEvent.setup();
+		render(<ProductFormScreen productId="prod-1" />);
+
+		const slugInput = screen.getByLabelText("Slug (optional)");
+		expect(slugInput).toHaveValue("chuka-wrap-dress");
+		await user.clear(slugInput);
+		await user.type(slugInput, "chuka-wrap-dress-ii");
+		await user.click(screen.getByRole("button", { name: "Save product" }));
+
+		expect(updateProduct.mutate).toHaveBeenCalledWith(
+			expect.objectContaining({ slug: "chuka-wrap-dress-ii" }),
+			expect.objectContaining({ onSuccess: expect.any(Function) }),
+		);
+	});
+
+	it("surfaces a duplicate-slug conflict from the API", () => {
+		hooks.useAdminProduct.mockReturnValue(queryStub(productDetailFixture()));
+		updateProduct.error = Object.assign(
+			new Error("That slug is already in use. Choose another."),
+			{ data: { code: "CONFLICT" } },
+		);
+		render(<ProductFormScreen productId="prod-1" />);
+
+		expect(
+			screen.getByText("That slug is already in use. Choose another."),
+		).toBeInTheDocument();
+	});
+
 	it("navigates to the edit page after creating a product", async () => {
 		const user = userEvent.setup();
 		createProduct.mutate.mockImplementation(

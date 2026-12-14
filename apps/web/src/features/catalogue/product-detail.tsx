@@ -5,6 +5,7 @@ import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
 import { useState } from "react";
 
 import { ProductImage } from "@/components/store/product-image";
@@ -19,6 +20,7 @@ import {
 	variantPriceMinor,
 } from "@/lib/catalogue";
 import { formatKes } from "@/lib/money";
+import { canonicalProductPath } from "@/lib/product-url";
 import { useTRPC } from "@/utils/trpc";
 
 function DetailSkeleton() {
@@ -39,7 +41,7 @@ function DetailSkeleton() {
 	);
 }
 
-export function ProductDetail({ styleNumber }: { styleNumber: string }) {
+export function ProductDetail({ slug }: { slug: string }) {
 	const trpc = useTRPC();
 	const branches = useQuery(trpc.catalogue.listBranches.queryOptions());
 	const [branchId, setBranchId] = useState<string | undefined>();
@@ -51,7 +53,7 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 	const productQuery = useQuery(
 		trpc.catalogue.getProduct.queryOptions(
 			{
-				slug: styleNumber,
+				slug,
 				...(selectedBranchId ? { branchId: selectedBranchId } : {}),
 			},
 			// Keep the page stable while availability refetches for a new branch.
@@ -106,6 +108,11 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 	}
 
 	const product = productQuery.data;
+	// Legacy style-number URLs still resolve; send them to the canonical slug.
+	const canonicalPath = canonicalProductPath(slug, product.slug);
+	if (canonicalPath) {
+		permanentRedirect(canonicalPath);
+	}
 	const activeVariants = product.variants.filter((variant) => variant.active);
 	const selectedVariant =
 		activeVariants.find((variant) => variant.id === selectedVariantId) ??

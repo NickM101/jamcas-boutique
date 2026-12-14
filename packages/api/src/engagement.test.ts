@@ -81,6 +81,7 @@ async function createProduct(
 			.insert(products)
 			.values({
 				styleNumber: `JB-${randomUUID().slice(0, 8)}`,
+				slug: `p-${randomUUID().slice(0, 8)}`,
 				name: options.name ?? `Product ${randomUUID().slice(0, 6)}`,
 				categoryId: f.category.id,
 				basePriceMinor: options.priceMinor ?? 100_000,

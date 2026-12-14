@@ -1100,6 +1100,7 @@ async function loadItemsByReservation(
 					colour: string | null;
 					productName: string;
 					styleNumber: string;
+					slug: string;
 				}
 			>
 		>();
@@ -1113,6 +1114,7 @@ async function loadItemsByReservation(
 			colour: productVariants.colour,
 			productName: products.name,
 			styleNumber: products.styleNumber,
+			slug: products.slug,
 		})
 		.from(reservationItems)
 		.innerJoin(
@@ -1132,6 +1134,7 @@ async function loadItemsByReservation(
 				colour: string | null;
 				productName: string;
 				styleNumber: string;
+				slug: string;
 			}
 		>
 	>();
@@ -1144,6 +1147,7 @@ async function loadItemsByReservation(
 			colour: row.colour,
 			productName: row.productName,
 			styleNumber: row.styleNumber,
+			slug: row.slug,
 		});
 		grouped.set(row.item.reservationId, list);
 	}

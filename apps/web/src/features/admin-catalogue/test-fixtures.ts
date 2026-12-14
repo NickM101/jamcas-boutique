@@ -63,6 +63,7 @@ export const productFixture = (
 ): AdminProductListItem => ({
 	id: "prod-1",
 	styleNumber: "JC-DR-001",
+	slug: "chuka-wrap-dress",
 	name: "Chuka Wrap Dress",
 	description: "A flowing wrap dress.",
 	categoryId: categoryFixture.id,

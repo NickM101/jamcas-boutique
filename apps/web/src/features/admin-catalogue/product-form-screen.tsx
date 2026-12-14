@@ -27,7 +27,7 @@ import {
 	useSetProductActive,
 	useUpdateProduct,
 } from "./use-admin-catalogue";
-import { parseRequiredKes } from "./validation";
+import { parseRequiredKes, validateProductSlug } from "./validation";
 import { VariantsSection } from "./variants-section";
 
 function FormSkeleton() {
@@ -47,6 +47,7 @@ const SELECT_CLASS =
 
 type FieldErrors = {
 	styleNumber?: string;
+	slug?: string;
 	name?: string;
 	description?: string;
 	categoryId?: string;
@@ -66,6 +67,7 @@ function ProductForm({ product, categories, occasions }: ProductFormProps) {
 	const setProductActive = useSetProductActive();
 
 	const styleNumberId = useId();
+	const slugId = useId();
 	const nameId = useId();
 	const descriptionId = useId();
 	const categoryId = useId();
@@ -73,6 +75,7 @@ function ProductForm({ product, categories, occasions }: ProductFormProps) {
 	const activeId = useId();
 
 	const [styleNumber, setStyleNumber] = useState(product?.styleNumber ?? "");
+	const [slug, setSlug] = useState(product?.slug ?? "");
 	const [name, setName] = useState(product?.name ?? "");
 	const [description, setDescription] = useState(product?.description ?? "");
 	const [selectedCategoryId, setSelectedCategoryId] = useState(
@@ -115,6 +118,10 @@ function ProductForm({ product, categories, occasions }: ProductFormProps) {
 		} else if (styleNumber.trim().length > 50) {
 			nextErrors.styleNumber = "Style number must be 50 characters or fewer.";
 		}
+		const slugError = validateProductSlug(slug);
+		if (slugError) {
+			nextErrors.slug = slugError;
+		}
 		if (name.trim() === "") {
 			nextErrors.name = "Enter the product name.";
 		} else if (name.trim().length > 200) {
@@ -137,6 +144,7 @@ function ProductForm({ product, categories, occasions }: ProductFormProps) {
 
 		const base = {
 			styleNumber: styleNumber.trim(),
+			...(slug.trim() === "" ? {} : { slug: slug.trim() }),
 			name: name.trim(),
 			description: description.trim() === "" ? null : description.trim(),
 			categoryId: selectedCategoryId,
@@ -223,6 +231,31 @@ function ProductForm({ product, categories, occasions }: ProductFormProps) {
 						</p>
 					) : null}
 				</div>
+			</div>
+
+			<div className="space-y-2">
+				<Label htmlFor={slugId} className="text-sm">
+					Slug (optional)
+				</Label>
+				<Input
+					id={slugId}
+					value={slug}
+					onChange={(event) => setSlug(event.target.value)}
+					maxLength={120}
+					placeholder="e.g. chuka-wrap-dress"
+					aria-invalid={Boolean(errors.slug)}
+					aria-describedby={errors.slug ? `${slugId}-error` : `${slugId}-hint`}
+					className="h-11"
+				/>
+				{errors.slug ? (
+					<p id={`${slugId}-error`} className="text-destructive text-xs">
+						{errors.slug}
+					</p>
+				) : (
+					<p id={`${slugId}-hint`} className="text-muted-foreground text-xs">
+						Used in the product URL. Leave blank to generate it from the name.
+					</p>
+				)}
 			</div>
 
 			<div className="space-y-2">

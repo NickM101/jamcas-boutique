@@ -96,6 +96,7 @@ const productsRouter = router({
 		.input(
 			z.object({
 				styleNumber: z.string().trim().min(1).max(50),
+				slug: z.string().trim().min(1).max(120).optional(),
 				name: z.string().trim().min(1).max(200),
 				description: optionalText,
 				categoryId: z.uuid().optional(),
@@ -123,6 +124,7 @@ const productsRouter = router({
 			z.object({
 				productId: z.uuid(),
 				styleNumber: z.string().trim().min(1).max(50).optional(),
+				slug: z.string().trim().min(1).max(120).optional(),
 				name: z.string().trim().min(1).max(200).optional(),
 				description: optionalText,
 				categoryId: z.uuid().optional(),

@@ -14,7 +14,7 @@ const listProductsInput = z.object({
 const getProductInput = z
 	.object({
 		id: z.uuid().optional(),
-		slug: z.string().trim().min(1).max(100).optional(),
+		slug: z.string().trim().min(1).max(120).optional(),
 		branchId: z.uuid().optional(),
 	})
 	.refine((input) => Boolean(input.id) !== Boolean(input.slug), {

@@ -263,6 +263,7 @@ describe("Dashboard", () => {
 						productId: "p1",
 						name: "Aurora Maxi Dress",
 						styleNumber: "JB-DR-001",
+						slug: "aurora-maxi-dress",
 						priceMinor: 850_000,
 						reason: "Because you viewed this style",
 					},
@@ -279,7 +280,7 @@ describe("Dashboard", () => {
 		expect(screen.getByText("KES 8,500")).toBeInTheDocument();
 		expect(
 			screen.getByRole("link", { name: "Aurora Maxi Dress" }),
-		).toHaveAttribute("href", "/products/JB-DR-001");
+		).toHaveAttribute("href", "/products/aurora-maxi-dress");
 	});
 
 	it("shows a recommendations empty state", () => {

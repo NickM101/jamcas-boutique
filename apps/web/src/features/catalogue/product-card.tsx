@@ -4,16 +4,17 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@jamcas-boutique/ui/components/card";
-import type { Route } from "next";
 import Link from "next/link";
 
 import { ProductImage } from "@/components/store/product-image";
 import { primaryImage, uniqueColours, uniqueSizes } from "@/lib/catalogue";
 import { formatKes } from "@/lib/money";
+import { productPath } from "@/lib/product-url";
 
 export type ProductCardData = {
 	name: string;
 	styleNumber: string;
+	slug: string;
 	basePriceMinor: number;
 	category: { name: string };
 	images: { secureUrl: string; altText: string | null; isPrimary: boolean }[];
@@ -41,7 +42,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
 	return (
 		<Link
-			href={`/products/${product.styleNumber}` as Route}
+			href={productPath(product.slug)}
 			data-testid="product-card"
 			className="focus-visible:ring-ring group block h-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
 		>

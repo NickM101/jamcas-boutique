@@ -4,6 +4,31 @@ import { parseKesToMinor } from "@/lib/money";
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 
+/**
+ * Product slug format, mirroring the `products_slug_format_check` database
+ * constraint and the API's `PRODUCT_SLUG_PATTERN`.
+ */
+export const PRODUCT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PRODUCT_SLUG_MAX_LENGTH = 120;
+
+/**
+ * Validate an optional slug field. An empty value is valid: the API derives
+ * the slug from the product name.
+ */
+export function validateProductSlug(input: string): string | null {
+	const slug = input.trim();
+	if (slug === "") {
+		return null;
+	}
+	if (slug.length > PRODUCT_SLUG_MAX_LENGTH) {
+		return "Slug must be 120 characters or fewer.";
+	}
+	if (!PRODUCT_SLUG_PATTERN.test(slug)) {
+		return "Use lowercase letters, numbers and single hyphens.";
+	}
+	return null;
+}
+
 const ACCEPTED_IMAGE_TYPES = new Set(IMAGE_ACCEPT.split(","));
 
 /** Returns a human-readable problem with the chosen file, or null when valid. */

@@ -49,6 +49,7 @@ export type AdminImage = {
 export type AdminProductListItem = {
 	id: string;
 	styleNumber: string;
+	slug: string;
 	name: string;
 	description: string | null;
 	categoryId: string;
@@ -79,6 +80,7 @@ export type ProductListFilters = {
 
 export type ProductFormInput = {
 	styleNumber: string;
+	slug?: string;
 	name: string;
 	description: string | null;
 	categoryId: string;

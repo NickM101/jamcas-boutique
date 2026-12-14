@@ -84,6 +84,7 @@ async function fixture(options: FixtureOptions = {}) {
 			.insert(products)
 			.values({
 				styleNumber: `JB-${randomUUID().slice(0, 8)}`,
+				slug: `p-${randomUUID().slice(0, 8)}`,
 				name: "Aurora Maxi Dress",
 				categoryId: category.id,
 				basePriceMinor: options.priceMinor ?? 100_000,

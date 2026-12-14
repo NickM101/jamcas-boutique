@@ -104,6 +104,7 @@ async function createProduct(
 	seed: Seed,
 	overrides: Partial<{
 		styleNumber: string;
+		slug: string;
 		name: string;
 		basePriceMinor: number;
 		occasionIds: string[];
@@ -111,6 +112,7 @@ async function createProduct(
 ) {
 	return await asOwner(seed).products.create({
 		styleNumber: overrides.styleNumber ?? `JB-${randomUUID().slice(0, 8)}`,
+		slug: overrides.slug ?? `p-${randomUUID().slice(0, 8)}`,
 		name: overrides.name ?? "Aurora Maxi Dress",
 		description: "Flowing emerald maxi dress",
 		categoryId: seed.category.id,
@@ -372,6 +374,57 @@ describe("admin products and variants", () => {
 				basePriceMinor: 100,
 			}),
 		).rejects.toMatchObject({ code: "CONFLICT" });
+	});
+
+	test("derives a slug from the name and normalises an explicit one", async () => {
+		const seed = await seedAdmin();
+
+		const derived = await asOwner(seed).products.create({
+			styleNumber: "JB-SLUG-1",
+			name: "Chuka Wrap Dress",
+			categoryId: seed.category.id,
+			basePriceMinor: 100,
+		});
+		expect(derived.slug).toBe("chuka-wrap-dress");
+
+		const explicit = await asOwner(seed).products.create({
+			styleNumber: "JB-SLUG-2",
+			slug: "Evening Gown!",
+			name: "Evening Gown",
+			categoryId: seed.category.id,
+			basePriceMinor: 100,
+		});
+		expect(explicit.slug).toBe("evening-gown");
+	});
+
+	test("rejects a duplicate product slug with a friendly error", async () => {
+		const seed = await seedAdmin();
+		await createProduct(seed, { slug: "aurora-maxi-dress" });
+
+		await expect(
+			asOwner(seed).products.create({
+				styleNumber: "JB-DUP-SLUG",
+				slug: "aurora-maxi-dress",
+				name: "Duplicate Slug",
+				categoryId: seed.category.id,
+				basePriceMinor: 100,
+			}),
+		).rejects.toMatchObject({
+			code: "CONFLICT",
+			message: "That slug is already in use. Choose another.",
+		});
+	});
+
+	test("updates a product slug", async () => {
+		const seed = await seedAdmin();
+		const product = await createProduct(seed, { slug: "old-slug" });
+
+		const updated = await asOwner(seed).products.update({
+			productId: product.id,
+			slug: "New Slug",
+		});
+
+		expect(updated.slug).toBe("new-slug");
 	});
 
 	test("lists inactive products, searches and paginates", async () => {

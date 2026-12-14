@@ -19,6 +19,7 @@ vi.mock("next/link", () => ({
 const product: ProductCardData = {
 	name: "Aurora Maxi Dress",
 	styleNumber: "JB-DR-001",
+	slug: "aurora-maxi-dress",
 	basePriceMinor: 850_000,
 	category: { name: "Dresses" },
 	images: [],
@@ -44,12 +45,12 @@ describe("ProductCard", () => {
 		expect(screen.getByText("Colours: Emerald")).toBeInTheDocument();
 	});
 
-	it("links to the product detail page by style number", () => {
+	it("links to the product detail page by slug", () => {
 		render(<ProductCard product={product} />);
 
 		expect(
 			screen.getByRole("link", { name: /Aurora Maxi Dress/ }),
-		).toHaveAttribute("href", "/products/JB-DR-001");
+		).toHaveAttribute("href", "/products/aurora-maxi-dress");
 	});
 
 	it("renders a labelled placeholder when the product has no image", () => {

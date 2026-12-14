@@ -196,26 +196,38 @@ export async function listProducts(db: Database, filters: ProductFilters) {
 }
 
 /**
- * Product detail by id or style-number slug. The merged catalogue schema has
- * no product slug column, so `slug` matches `style_number` case-insensitively.
+ * Product detail by id, slug or legacy style number. `slug` first matches the
+ * canonical product slug, then falls back to the style number so old links
+ * keep resolving.
  */
 export async function getProduct(db: Database, input: GetProductInput) {
 	if (Boolean(input.id) === Boolean(input.slug)) {
 		throw new ServiceError("BAD_REQUEST", "Provide exactly one of id or slug");
 	}
 
+	const lookup = input.slug?.trim().toLowerCase();
 	const conditions = [eq(products.active, true)];
 	if (input.id) {
 		conditions.push(eq(products.id, input.id));
-	} else if (input.slug) {
-		conditions.push(sql`lower(${products.styleNumber}) = lower(${input.slug})`);
+	} else if (lookup) {
+		conditions.push(
+			or(
+				eq(products.slug, lookup),
+				sql`lower(${products.styleNumber}) = ${lookup}`,
+			) as SQL,
+		);
 	}
 
 	const [row] = await db
 		.select({ product: products, category: categories })
 		.from(products)
 		.innerJoin(categories, eq(categories.id, products.categoryId))
-		.where(and(...conditions));
+		.where(and(...conditions))
+		// A value that is one product's slug and another's style number resolves
+		// to the canonical slug match.
+		.orderBy(
+			sql`case when ${products.slug} = ${lookup ?? ""} then 0 else 1 end`,
+		);
 
 	if (!row) {
 		throw new ServiceError("NOT_FOUND", "Product not found");

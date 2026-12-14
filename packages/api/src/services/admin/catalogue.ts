@@ -10,11 +10,13 @@ import {
 import { and, count, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 
 import { ServiceError } from "../errors";
+import { slugify } from "../slug";
 import { recordAudit } from "./audit";
 import {
 	auditValue,
 	isUniqueViolation,
 	likePattern,
+	pgFailure,
 	type Transaction,
 } from "./shared";
 
@@ -133,6 +135,7 @@ async function assertOccasions(tx: Transaction, occasionIds: string[]) {
 
 export type CreateProductInput = {
 	styleNumber: string;
+	slug?: string;
 	name: string;
 	description?: string | null;
 	categoryId?: string;
@@ -142,11 +145,57 @@ export type CreateProductInput = {
 	actorUserId: string;
 };
 
+/**
+ * Resolve the public slug: use the provided one, otherwise derive it from the
+ * name (falling back to the style number for names without latin characters).
+ */
+function resolveProductSlug(input: {
+	slug?: string;
+	name: string;
+	styleNumber: string;
+}): string {
+	if (input.slug !== undefined) {
+		const slug = slugify(input.slug);
+		if (!slug) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Enter a slug using lowercase letters, numbers and hyphens",
+			);
+		}
+		return slug;
+	}
+
+	const slug = slugify(input.name) || slugify(input.styleNumber);
+	if (!slug) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"Enter a slug using lowercase letters, numbers and hyphens",
+		);
+	}
+	return slug;
+}
+
+/** Map a product unique violation to the field the admin user must fix. */
+function productUniqueError(error: unknown): never {
+	const constraint = pgFailure(error)?.constraint;
+	if (constraint === "products_slug_key") {
+		throw new ServiceError(
+			"CONFLICT",
+			"That slug is already in use. Choose another.",
+		);
+	}
+	if (constraint === "products_style_number_key") {
+		throw new ServiceError("CONFLICT", "Style number already exists");
+	}
+	throw error;
+}
+
 export async function createProduct(db: Database, input: CreateProductInput) {
 	// The catalogue schema requires every product to belong to a category.
 	if (!input.categoryId) {
 		throw new ServiceError("BAD_REQUEST", "A category is required");
 	}
+	const slug = resolveProductSlug(input);
 
 	try {
 		return await db.transaction(async (tx) => {
@@ -157,6 +206,7 @@ export async function createProduct(db: Database, input: CreateProductInput) {
 				.insert(products)
 				.values({
 					styleNumber: input.styleNumber,
+					slug,
 					name: input.name,
 					description: input.description ?? null,
 					categoryId: input.categoryId as string,
@@ -189,7 +239,7 @@ export async function createProduct(db: Database, input: CreateProductInput) {
 		});
 	} catch (error) {
 		if (isUniqueViolation(error)) {
-			throw new ServiceError("CONFLICT", "Style number already exists");
+			productUniqueError(error);
 		}
 		throw error;
 	}
@@ -198,6 +248,7 @@ export async function createProduct(db: Database, input: CreateProductInput) {
 export type UpdateProductInput = {
 	productId: string;
 	styleNumber?: string;
+	slug?: string;
 	name?: string;
 	description?: string | null;
 	categoryId?: string;
@@ -228,6 +279,14 @@ export async function updateProduct(db: Database, input: UpdateProductInput) {
 				.update(products)
 				.set({
 					styleNumber: input.styleNumber ?? existing.styleNumber,
+					slug:
+						input.slug === undefined
+							? existing.slug
+							: resolveProductSlug({
+									slug: input.slug,
+									name: input.name ?? existing.name,
+									styleNumber: input.styleNumber ?? existing.styleNumber,
+								}),
 					name: input.name ?? existing.name,
 					description:
 						input.description === undefined
@@ -269,7 +328,7 @@ export async function updateProduct(db: Database, input: UpdateProductInput) {
 		});
 	} catch (error) {
 		if (isUniqueViolation(error)) {
-			throw new ServiceError("CONFLICT", "Style number already exists");
+			productUniqueError(error);
 		}
 		throw error;
 	}
