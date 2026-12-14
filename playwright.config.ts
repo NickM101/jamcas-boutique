@@ -13,6 +13,8 @@ import { defineConfig, devices } from "@playwright/test";
 // - reservations: the two-actor reservation lifecycle spec. It depends on
 //   setup because it needs both saved sessions; the spec itself switches
 //   between the customer storageState and a second staff browser context.
+// - customer: the online checkout / order history specs. They need the saved
+//   customer session, so they depend on setup and reuse customer.json.
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
@@ -31,7 +33,11 @@ export default defineConfig({
 		},
 		{
 			name: "chromium",
-			testIgnore: ["**/staff-*.spec.ts", "**/reservation-lifecycle.spec.ts"],
+			testIgnore: [
+				"**/staff-*.spec.ts",
+				"**/reservation-lifecycle.spec.ts",
+				"**/online-checkout.spec.ts",
+			],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
@@ -48,6 +54,15 @@ export default defineConfig({
 			testMatch: "**/reservation-lifecycle.spec.ts",
 			dependencies: ["setup"],
 			use: { ...devices["Desktop Chrome"] },
+		},
+		{
+			name: "customer",
+			testMatch: "**/online-checkout.spec.ts",
+			dependencies: ["setup"],
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: "e2e/.auth/customer.json",
+			},
 		},
 	],
 	webServer: [

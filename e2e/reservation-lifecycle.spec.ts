@@ -155,7 +155,9 @@ async function bookFitting(page: Page, size: SeedSize): Promise<Booking> {
 		const remainingBefore = Number(labelText.match(/(\d+)\s+left/)?.[1] ?? "0");
 
 		await slotLabel.click();
-		await page.getByLabel("Quantity").fill("1");
+		// The add-to-bag stepper also exposes a "Quantity" label, so target the
+		// fitting quantity input by role instead of by label text.
+		await page.getByRole("spinbutton", { name: "Quantity" }).fill("1");
 		await page.getByRole("button", { name: "Reserve fitting" }).click();
 
 		await expect(
