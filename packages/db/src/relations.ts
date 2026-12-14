@@ -15,5 +15,6 @@ export const relations = {
 	...schema.reservationsRelations,
 	...schema.returnsRelations,
 	...schema.salesRelations,
+	...schema.unitsRelations,
 	...schema.authRelations,
 };

@@ -5,6 +5,7 @@ import {
 	foreignKey,
 	index,
 	integer,
+	pgEnum,
 	pgTable,
 	primaryKey,
 	text,
@@ -19,6 +20,16 @@ import {
 	primaryId,
 	timestamps,
 } from "./columns";
+
+/**
+ * How a variant's stock is tracked (U-001): a quantity projection, or one
+ * `garment_units` row per physical garment. It lives beside the catalogue
+ * because `product_variants` owns the column.
+ */
+export const trackingModeEnum = pgEnum("tracking_mode", [
+	"QUANTITY",
+	"SERIALIZED",
+]);
 
 export const categories = pgTable(
 	"categories",
@@ -91,6 +102,12 @@ export const productVariants = pgTable(
 		colour: text("colour"),
 		priceOverrideMinor: moneyNullable("price_override_minor"),
 		costMinor: moneyNullable("cost_minor"),
+		/** Serialized variants get one garment unit per physical item (U-001). */
+		trackingMode: trackingModeEnum("tracking_mode")
+			.notNull()
+			.default("QUANTITY"),
+		/** Next sequence number used by generated unit serials (U-006). */
+		nextUnitSequence: integer("next_unit_sequence").notNull().default(1),
 		active: boolean("active").notNull().default(true),
 		...timestamps(),
 	},
@@ -101,6 +118,10 @@ export const productVariants = pgTable(
 			table.priceOverrideMinor,
 		),
 		nonNegativeCheck("product_variants_cost_minor_check", table.costMinor),
+		check(
+			"product_variants_next_unit_sequence_check",
+			sql`${table.nextUnitSequence} > 0`,
+		),
 	],
 );
 

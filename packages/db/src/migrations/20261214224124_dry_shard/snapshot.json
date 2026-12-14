@@ -1,0 +1,1232 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "85453bb1-d816-4d2f-a12a-a9ded5f1e514",
+	"prevIds": ["3e04dd43-b8af-42bd-adf3-ca5d335e0cc7"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "tracking_mode"],
+			"writes": [
+				"s|enum|public.tracking_mode",
+				"n|enum|public.tracking_mode",
+				"e|enum|public.tracking_mode",
+				"n|type|public.tracking_mode"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "garment_unit_status"],
+			"writes": [
+				"s|enum|public.garment_unit_status",
+				"n|enum|public.garment_unit_status",
+				"e|enum|public.garment_unit_status",
+				"n|type|public.garment_unit_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "garment_units"],
+			"writes": [
+				"s|tbl|public.garment_units",
+				"n|tbl|public.garment_units",
+				"e|tbl|public.garment_units",
+				"n|rel|public.garment_units",
+				"n|type|public.garment_units",
+				"n|rel|public.garment_units_pkey",
+				"n|rel|public.garment_units_serial_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.garment_unit_status"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "reservation_allocation_units"],
+			"writes": [
+				"s|tbl|public.reservation_allocation_units",
+				"n|tbl|public.reservation_allocation_units",
+				"e|tbl|public.reservation_allocation_units",
+				"n|rel|public.reservation_allocation_units",
+				"n|type|public.reservation_allocation_units",
+				"n|rel|public.reservation_allocation_units_pkey",
+				"n|rel|public.reservation_allocation_units_garment_unit_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "return_item_units"],
+			"writes": [
+				"s|tbl|public.return_item_units",
+				"n|tbl|public.return_item_units",
+				"e|tbl|public.return_item_units",
+				"n|rel|public.return_item_units",
+				"n|type|public.return_item_units",
+				"n|rel|public.return_item_units_pkey",
+				"n|rel|public.return_item_units_garment_unit_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "sale_item_units"],
+			"writes": [
+				"s|tbl|public.sale_item_units",
+				"n|tbl|public.sale_item_units",
+				"e|tbl|public.sale_item_units",
+				"n|rel|public.sale_item_units",
+				"n|type|public.sale_item_units",
+				"n|rel|public.sale_item_units_pkey",
+				"n|rel|public.sale_item_units_garment_unit_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "stock_transfer_item_units"],
+			"writes": [
+				"s|tbl|public.stock_transfer_item_units",
+				"n|tbl|public.stock_transfer_item_units",
+				"e|tbl|public.stock_transfer_item_units",
+				"n|rel|public.stock_transfer_item_units",
+				"n|type|public.stock_transfer_item_units",
+				"n|rel|public.stock_transfer_item_units_pkey",
+				"n|rel|public.stock_transfer_item_units_garment_unit_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"product_variants",
+				"tracking_mode"
+			],
+			"writes": [
+				"s|col|public.product_variants.tracking_mode",
+				"n|col|public.product_variants.tracking_mode",
+				"e|col|public.product_variants.tracking_mode"
+			],
+			"reads": [
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|enum|public.tracking_mode"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"product_variants",
+				"next_unit_sequence"
+			],
+			"writes": [
+				"s|col|public.product_variants.next_unit_sequence",
+				"n|col|public.product_variants.next_unit_sequence",
+				"e|col|public.product_variants.next_unit_sequence"
+			],
+			"reads": ["n|tbl|public.product_variants", "n|sch|public"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"garment_units",
+				"garment_units_variant_branch_status_idx"
+			],
+			"writes": [
+				"s|idx|public.garment_units_variant_branch_status_idx",
+				"n|idx|public.garment_units_variant_branch_status_idx",
+				"e|idx|public.garment_units_variant_branch_status_idx",
+				"n|rel|public.garment_units_variant_branch_status_idx"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.garment_units.variant_id",
+				"n|col|public.garment_units.branch_id",
+				"n|col|public.garment_units.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"garment_units",
+				"garment_units_branch_status_idx"
+			],
+			"writes": [
+				"s|idx|public.garment_units_branch_status_idx",
+				"n|idx|public.garment_units_branch_status_idx",
+				"e|idx|public.garment_units_branch_status_idx",
+				"n|rel|public.garment_units_branch_status_idx"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.garment_units.branch_id",
+				"n|col|public.garment_units.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"garment_units",
+				"garment_units_status_idx"
+			],
+			"writes": [
+				"s|idx|public.garment_units_status_idx",
+				"n|idx|public.garment_units_status_idx",
+				"e|idx|public.garment_units_status_idx",
+				"n|rel|public.garment_units_status_idx"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.garment_units.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"garment_units",
+				"garment_units_manufacturer_code_key"
+			],
+			"writes": [
+				"s|idx|public.garment_units_manufacturer_code_key",
+				"n|idx|public.garment_units_manufacturer_code_key",
+				"e|idx|public.garment_units_manufacturer_code_key",
+				"n|rel|public.garment_units_manufacturer_code_key"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.garment_units.manufacturer_code"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "garment_units"],
+			"writes": [
+				"s|fk|public.garment_units.garment_units_variant_id_product_variants_id_fkey",
+				"n|fk|public.garment_units.garment_units_variant_id_product_variants_id_fkey",
+				"e|fk|public.garment_units.garment_units_variant_id_product_variants_id_fkey",
+				"n|con|public.garment_units.garment_units_variant_id_product_variants_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.garment_units.variant_id",
+				"n|col|public.product_variants.id",
+				"e|uniqueness|public.product_variants.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "garment_units"],
+			"writes": [
+				"s|fk|public.garment_units.garment_units_branch_id_branches_id_fkey",
+				"n|fk|public.garment_units.garment_units_branch_id_branches_id_fkey",
+				"e|fk|public.garment_units.garment_units_branch_id_branches_id_fkey",
+				"n|con|public.garment_units.garment_units_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.garment_units.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_allocation_units"],
+			"writes": [
+				"s|fk|public.reservation_allocation_units.reservation_allocation_units_n6I8M6kDPz9n_fkey",
+				"n|fk|public.reservation_allocation_units.reservation_allocation_units_n6I8M6kDPz9n_fkey",
+				"e|fk|public.reservation_allocation_units.reservation_allocation_units_n6I8M6kDPz9n_fkey",
+				"n|con|public.reservation_allocation_units.reservation_allocation_units_n6I8M6kDPz9n_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocation_units",
+				"n|sch|public",
+				"n|tbl|public.reservation_allocations",
+				"n|sch|public",
+				"n|col|public.reservation_allocation_units.allocation_id",
+				"n|col|public.reservation_allocations.id",
+				"e|uniqueness|public.reservation_allocations.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "reservation_allocation_units"],
+			"writes": [
+				"s|fk|public.reservation_allocation_units.reservation_allocation_units_ZCcK7ADhRgKS_fkey",
+				"n|fk|public.reservation_allocation_units.reservation_allocation_units_ZCcK7ADhRgKS_fkey",
+				"e|fk|public.reservation_allocation_units.reservation_allocation_units_ZCcK7ADhRgKS_fkey",
+				"n|con|public.reservation_allocation_units.reservation_allocation_units_ZCcK7ADhRgKS_fkey"
+			],
+			"reads": [
+				"n|tbl|public.reservation_allocation_units",
+				"n|sch|public",
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.reservation_allocation_units.garment_unit_id",
+				"n|col|public.garment_units.id",
+				"e|uniqueness|public.garment_units.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "return_item_units"],
+			"writes": [
+				"s|fk|public.return_item_units.return_item_units_return_item_id_return_items_id_fkey",
+				"n|fk|public.return_item_units.return_item_units_return_item_id_return_items_id_fkey",
+				"e|fk|public.return_item_units.return_item_units_return_item_id_return_items_id_fkey",
+				"n|con|public.return_item_units.return_item_units_return_item_id_return_items_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.return_item_units",
+				"n|sch|public",
+				"n|tbl|public.return_items",
+				"n|sch|public",
+				"n|col|public.return_item_units.return_item_id",
+				"n|col|public.return_items.id",
+				"e|uniqueness|public.return_items.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "return_item_units"],
+			"writes": [
+				"s|fk|public.return_item_units.return_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|fk|public.return_item_units.return_item_units_garment_unit_id_garment_units_id_fkey",
+				"e|fk|public.return_item_units.return_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|con|public.return_item_units.return_item_units_garment_unit_id_garment_units_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.return_item_units",
+				"n|sch|public",
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.return_item_units.garment_unit_id",
+				"n|col|public.garment_units.id",
+				"e|uniqueness|public.garment_units.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "sale_item_units"],
+			"writes": [
+				"s|fk|public.sale_item_units.sale_item_units_sale_item_id_sale_items_id_fkey",
+				"n|fk|public.sale_item_units.sale_item_units_sale_item_id_sale_items_id_fkey",
+				"e|fk|public.sale_item_units.sale_item_units_sale_item_id_sale_items_id_fkey",
+				"n|con|public.sale_item_units.sale_item_units_sale_item_id_sale_items_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.sale_item_units",
+				"n|sch|public",
+				"n|tbl|public.sale_items",
+				"n|sch|public",
+				"n|col|public.sale_item_units.sale_item_id",
+				"n|col|public.sale_items.id",
+				"e|uniqueness|public.sale_items.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "sale_item_units"],
+			"writes": [
+				"s|fk|public.sale_item_units.sale_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|fk|public.sale_item_units.sale_item_units_garment_unit_id_garment_units_id_fkey",
+				"e|fk|public.sale_item_units.sale_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|con|public.sale_item_units.sale_item_units_garment_unit_id_garment_units_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.sale_item_units",
+				"n|sch|public",
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.sale_item_units.garment_unit_id",
+				"n|col|public.garment_units.id",
+				"e|uniqueness|public.garment_units.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfer_item_units"],
+			"writes": [
+				"s|fk|public.stock_transfer_item_units.stock_transfer_item_units_o4rtz9Y1Uz0g_fkey",
+				"n|fk|public.stock_transfer_item_units.stock_transfer_item_units_o4rtz9Y1Uz0g_fkey",
+				"e|fk|public.stock_transfer_item_units.stock_transfer_item_units_o4rtz9Y1Uz0g_fkey",
+				"n|con|public.stock_transfer_item_units.stock_transfer_item_units_o4rtz9Y1Uz0g_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_item_units",
+				"n|sch|public",
+				"n|tbl|public.stock_transfer_items",
+				"n|sch|public",
+				"n|col|public.stock_transfer_item_units.transfer_item_id",
+				"n|col|public.stock_transfer_items.id",
+				"e|uniqueness|public.stock_transfer_items.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfer_item_units"],
+			"writes": [
+				"s|fk|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|fk|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_id_garment_units_id_fkey",
+				"e|fk|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_id_garment_units_id_fkey",
+				"n|con|public.stock_transfer_item_units.stock_transfer_item_units_garment_unit_id_garment_units_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_item_units",
+				"n|sch|public",
+				"n|tbl|public.garment_units",
+				"n|sch|public",
+				"n|col|public.stock_transfer_item_units.garment_unit_id",
+				"n|col|public.garment_units.id",
+				"e|uniqueness|public.garment_units.id"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "public", "product_variants"],
+			"writes": [
+				"s|ck|public.product_variants.product_variants_next_unit_sequence_check",
+				"n|ck|public.product_variants.product_variants_next_unit_sequence_check",
+				"e|ck|public.product_variants.product_variants_next_unit_sequence_check",
+				"n|con|public.product_variants.product_variants_next_unit_sequence_check"
+			],
+			"reads": [
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.product_variants.next_unit_sequence"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "garment_units",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "reservation_allocation_units",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "return_item_units",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "sale_item_units",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_transfer_item_units",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "tracking_mode",
+				"values": ["QUANTITY", "SERIALIZED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "garment_unit_status",
+				"values": ["IN_STOCK", "RESERVED", "SOLD", "IN_TRANSFER", "DAMAGED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "tracking_mode",
+				"type": "tracking_mode",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'QUANTITY'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "next_unit_sequence",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "1",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "variant_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "serial",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "manufacturer_code",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "status",
+				"type": "garment_unit_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'IN_STOCK'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "received_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "sold_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "notes",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "allocation_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "garment_unit_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "return_item_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "garment_unit_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "garment_unit_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "transfer_item_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "garment_unit_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_variant_branch_status_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "variant_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_branch_status_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_status_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_manufacturer_code_key",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "manufacturer_code",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": true,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_variant_id_product_variants_id_fkey",
+				"nameExplicit": false,
+				"columns": ["variant_id"],
+				"schemaTo": "public",
+				"tableTo": "product_variants",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "reservation_allocation_units_n6I8M6kDPz9n_fkey",
+				"nameExplicit": false,
+				"columns": ["allocation_id"],
+				"schemaTo": "public",
+				"tableTo": "reservation_allocations",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "reservation_allocation_units_ZCcK7ADhRgKS_fkey",
+				"nameExplicit": false,
+				"columns": ["garment_unit_id"],
+				"schemaTo": "public",
+				"tableTo": "garment_units",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "return_item_units_return_item_id_return_items_id_fkey",
+				"nameExplicit": false,
+				"columns": ["return_item_id"],
+				"schemaTo": "public",
+				"tableTo": "return_items",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "return_item_units_garment_unit_id_garment_units_id_fkey",
+				"nameExplicit": false,
+				"columns": ["garment_unit_id"],
+				"schemaTo": "public",
+				"tableTo": "garment_units",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_units_sale_item_id_sale_items_id_fkey",
+				"nameExplicit": false,
+				"columns": ["sale_item_id"],
+				"schemaTo": "public",
+				"tableTo": "sale_items",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_units_garment_unit_id_garment_units_id_fkey",
+				"nameExplicit": false,
+				"columns": ["garment_unit_id"],
+				"schemaTo": "public",
+				"tableTo": "garment_units",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "stock_transfer_item_units_o4rtz9Y1Uz0g_fkey",
+				"nameExplicit": false,
+				"columns": ["transfer_item_id"],
+				"schemaTo": "public",
+				"tableTo": "stock_transfer_items",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "stock_transfer_item_units_garment_unit_id_garment_units_id_fkey",
+				"nameExplicit": false,
+				"columns": ["garment_unit_id"],
+				"schemaTo": "public",
+				"tableTo": "garment_units",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "reservation_allocation_units_pkey",
+				"columns": ["allocation_id", "garment_unit_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "return_item_units_pkey",
+				"columns": ["return_item_id", "garment_unit_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_units_pkey",
+				"columns": ["sale_item_id", "garment_unit_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "stock_transfer_item_units_pkey",
+				"columns": ["transfer_item_id", "garment_unit_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "reservation_allocation_units",
+				"name": "reservation_allocation_units_garment_unit_key",
+				"nameExplicit": true,
+				"columns": ["garment_unit_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "return_item_units",
+				"name": "return_item_units_garment_unit_key",
+				"nameExplicit": true,
+				"columns": ["garment_unit_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "sale_item_units",
+				"name": "sale_item_units_garment_unit_key",
+				"nameExplicit": true,
+				"columns": ["garment_unit_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_item_units",
+				"name": "stock_transfer_item_units_garment_unit_key",
+				"nameExplicit": true,
+				"columns": ["garment_unit_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_serial_key",
+				"nameExplicit": false,
+				"columns": ["serial"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_next_unit_sequence_check",
+				"value": "\"next_unit_sequence\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "garment_units",
+				"name": "garment_units_serial_not_empty_check",
+				"value": "char_length(btrim(\"serial\")) > 0",
+				"entityType": "checks"
+			}
+		}
+	]
+}

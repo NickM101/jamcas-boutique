@@ -15,6 +15,8 @@ const transferIdInput = z.object({ transferId: z.uuid() });
 const transferItemInput = z.object({
 	variantId: z.uuid(),
 	quantity: z.number().int().positive().max(10_000),
+	/** SERIALIZED variants: exactly one IN_STOCK unit id per quantity. */
+	unitIds: z.array(z.uuid()).max(10_000).optional(),
 });
 
 const createTransferInput = z.object({

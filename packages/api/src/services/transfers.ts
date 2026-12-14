@@ -11,9 +11,14 @@ import {
 	stockTransferItems,
 	stockTransfers,
 } from "@jamcas-boutique/db/schema/inventory";
+import {
+	garmentUnits,
+	stockTransferItemUnits,
+} from "@jamcas-boutique/db/schema/units";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { isUniqueViolation } from "./admin/shared";
 import { ServiceError } from "./errors";
 import {
 	ensureAndLockInventory,
@@ -26,6 +31,8 @@ export type TransferStatus = (typeof stockTransfers.$inferSelect)["status"];
 export type TransferItemInput = {
 	variantId: string;
 	quantity: number;
+	/** IN_STOCK unit ids at the source branch; required for SERIALIZED. */
+	unitIds?: string[];
 };
 
 export type CreateTransferInput = {
@@ -77,7 +84,173 @@ async function transferItems(tx: Transaction, transferId: string) {
 	return items;
 }
 
+function required<K, V>(map: Map<K, V>, key: K, message: string): V {
+	const value = map.get(key);
+	if (value === undefined) {
+		throw new ServiceError("CONFLICT", message);
+	}
+	return value;
+}
+
+/** Tracking mode per variant, to enforce unit lists only for SERIALIZED. */
+async function trackingModes(tx: Transaction, variantIds: string[]) {
+	const rows = await tx
+		.select({
+			id: productVariants.id,
+			trackingMode: productVariants.trackingMode,
+		})
+		.from(productVariants)
+		.where(inArray(productVariants.id, variantIds));
+	return new Map(rows.map((row) => [row.id, row.trackingMode]));
+}
+
+/**
+ * Lock the garment units linked to one transfer item, in id order so two
+ * transfers touching overlapping units cannot deadlock.
+ */
+async function lockItemUnits(tx: Transaction, transferItemId: string) {
+	const links = await tx
+		.select({ unitId: stockTransferItemUnits.garmentUnitId })
+		.from(stockTransferItemUnits)
+		.where(eq(stockTransferItemUnits.transferItemId, transferItemId))
+		.orderBy(asc(stockTransferItemUnits.garmentUnitId));
+
+	if (links.length === 0) {
+		return [];
+	}
+
+	return await tx
+		.select()
+		.from(garmentUnits)
+		.where(
+			inArray(
+				garmentUnits.id,
+				links.map((link) => link.unitId),
+			),
+		)
+		.orderBy(asc(garmentUnits.id))
+		.for("update");
+}
+
+/**
+ * Validate the unit list of every item against its variant tracking mode and
+ * return the link rows to insert. Units must be IN_STOCK at the source branch
+ * and not already held by another transfer.
+ */
+async function resolveTransferUnits(
+	tx: Transaction,
+	input: CreateTransferInput,
+	modeByVariant: Map<string, "QUANTITY" | "SERIALIZED">,
+) {
+	const allUnitIds = input.items.flatMap((item) => item.unitIds ?? []);
+	if (new Set(allUnitIds).size !== allUnitIds.length) {
+		throw new ServiceError(
+			"BAD_REQUEST",
+			"A unit may appear only once per transfer",
+		);
+	}
+
+	for (const item of input.items) {
+		const mode = required(
+			modeByVariant,
+			item.variantId,
+			"Variant could not be loaded",
+		);
+		if (mode === "SERIALIZED") {
+			if (!item.unitIds || item.unitIds.length !== item.quantity) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					"Serialized transfer items must list exactly one unit per quantity",
+				);
+			}
+		} else if ((item.unitIds?.length ?? 0) > 0) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Quantity-tracked variants do not carry unit ids",
+			);
+		}
+	}
+
+	if (allUnitIds.length === 0) {
+		return [];
+	}
+
+	const unitRows = await tx
+		.select()
+		.from(garmentUnits)
+		.where(inArray(garmentUnits.id, allUnitIds));
+	if (unitRows.length !== allUnitIds.length) {
+		throw new ServiceError("NOT_FOUND", "One or more units were not found");
+	}
+	const unitsById = new Map(unitRows.map((unit) => [unit.id, unit]));
+
+	const alreadyLinked = await tx
+		.select({ unitId: stockTransferItemUnits.garmentUnitId })
+		.from(stockTransferItemUnits)
+		.where(inArray(stockTransferItemUnits.garmentUnitId, allUnitIds))
+		.limit(1);
+	if (alreadyLinked.length > 0) {
+		throw new ServiceError("CONFLICT", "A unit is already on another transfer");
+	}
+
+	for (const item of input.items) {
+		for (const unitId of item.unitIds ?? []) {
+			const unit = required(unitsById, unitId, "Unit not found");
+			if (unit.variantId !== item.variantId) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					`Unit ${unit.serial} does not belong to this variant`,
+				);
+			}
+			if (unit.branchId !== input.fromBranchId) {
+				throw new ServiceError(
+					"BAD_REQUEST",
+					`Unit ${unit.serial} is not at the source branch`,
+				);
+			}
+			if (unit.status !== "IN_STOCK") {
+				throw new ServiceError(
+					"CONFLICT",
+					`Unit ${unit.serial} is not in stock (status ${unit.status})`,
+				);
+			}
+		}
+	}
+
+	return input.items.flatMap((item) =>
+		(item.unitIds ?? []).map((unitId) => ({
+			variantId: item.variantId,
+			garmentUnitId: unitId,
+		})),
+	);
+}
+
 async function loadItemsByTransfer(db: Database, transferIds: string[]) {
+	if (transferIds.length === 0) {
+		return new Map<
+			string,
+			Array<
+				{
+					item: typeof stockTransferItems.$inferSelect;
+					sku: string;
+					size: string | null;
+					colour: string | null;
+					productId: string;
+					productName: string;
+					styleNumber: string;
+					slug: string;
+				} & {
+					units: Array<{
+						id: string;
+						serial: string;
+						status: (typeof garmentUnits.$inferSelect)["status"];
+						branchId: string;
+					}>;
+				}
+			>
+		>();
+	}
+
 	const rows = await db
 		.select({
 			item: stockTransferItems,
@@ -98,7 +271,38 @@ async function loadItemsByTransfer(db: Database, transferIds: string[]) {
 		.where(inArray(stockTransferItems.transferId, transferIds))
 		.orderBy(productVariants.sku);
 
-	return Map.groupBy(rows, (row) => row.item.transferId);
+	const unitRows = await db
+		.select({
+			itemId: stockTransferItemUnits.transferItemId,
+			id: garmentUnits.id,
+			serial: garmentUnits.serial,
+			status: garmentUnits.status,
+			branchId: garmentUnits.branchId,
+		})
+		.from(stockTransferItemUnits)
+		.innerJoin(
+			garmentUnits,
+			eq(garmentUnits.id, stockTransferItemUnits.garmentUnitId),
+		)
+		.where(
+			inArray(
+				stockTransferItemUnits.transferItemId,
+				rows.map((row) => row.item.id),
+			),
+		)
+		.orderBy(asc(garmentUnits.serial));
+	const unitsByItem = Map.groupBy(unitRows, (row) => row.itemId);
+
+	const grouped = new Map<
+		string,
+		Array<(typeof rows)[number] & { units: typeof unitRows }>
+	>();
+	for (const row of rows) {
+		const list = grouped.get(row.item.transferId) ?? [];
+		list.push({ ...row, units: unitsByItem.get(row.item.id) ?? [] });
+		grouped.set(row.item.transferId, list);
+	}
+	return grouped;
 }
 
 /** Create a PENDING transfer. No stock moves until dispatch. */
@@ -144,12 +348,24 @@ export async function createTransfer(db: Database, input: CreateTransferInput) {
 		}
 
 		const variantRows = await tx
-			.select({ id: productVariants.id })
+			.select({
+				id: productVariants.id,
+				trackingMode: productVariants.trackingMode,
+			})
 			.from(productVariants)
 			.where(inArray(productVariants.id, variantIds));
 		if (variantRows.length !== variantIds.length) {
 			throw new ServiceError("NOT_FOUND", "Variant not found");
 		}
+
+		const modeByVariant = new Map(
+			variantRows.map((row) => [row.id, row.trackingMode]),
+		);
+		const pendingUnitLinks = await resolveTransferUnits(
+			tx,
+			input,
+			modeByVariant,
+		);
 
 		const [transfer] = await tx
 			.insert(stockTransfers)
@@ -175,6 +391,32 @@ export async function createTransfer(db: Database, input: CreateTransferInput) {
 			)
 			.returning();
 
+		if (pendingUnitLinks.length > 0) {
+			const itemByVariant = new Map(
+				items.map((item) => [item.variantId, item]),
+			);
+			try {
+				await tx.insert(stockTransferItemUnits).values(
+					pendingUnitLinks.map((link) => ({
+						transferItemId: required(
+							itemByVariant,
+							link.variantId,
+							"Transfer item could not be stored",
+						).id,
+						garmentUnitId: link.garmentUnitId,
+					})),
+				);
+			} catch (error) {
+				if (isUniqueViolation(error)) {
+					throw new ServiceError(
+						"CONFLICT",
+						"A unit was taken by another transfer",
+					);
+				}
+				throw error;
+			}
+		}
+
 		return { ...transfer, items };
 	});
 }
@@ -198,8 +440,61 @@ export async function dispatchTransfer(
 		}
 
 		const items = await transferItems(tx, transfer.id);
+		const modes = await trackingModes(
+			tx,
+			items.map((item) => item.variantId),
+		);
 
 		for (const item of items) {
+			const units = await lockItemUnits(tx, item.id);
+			const mode = required(modes, item.variantId, "Variant not found");
+			if (mode === "SERIALIZED") {
+				if (units.length !== item.quantity) {
+					throw new ServiceError(
+						"CONFLICT",
+						"Transfer item unit count does not match its quantity",
+					);
+				}
+			} else if (units.length > 0) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Quantity-tracked transfer items must not carry units",
+				);
+			}
+
+			for (const unit of units) {
+				if (unit.variantId !== item.variantId) {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} does not belong to this transfer item`,
+					);
+				}
+				if (unit.branchId !== transfer.fromBranchId) {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} is not at the source branch`,
+					);
+				}
+				if (unit.status !== "IN_STOCK") {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} is not in stock (status ${unit.status})`,
+					);
+				}
+			}
+
+			if (units.length > 0) {
+				await tx
+					.update(garmentUnits)
+					.set({ status: "IN_TRANSFER" })
+					.where(
+						inArray(
+							garmentUnits.id,
+							units.map((unit) => unit.id),
+						),
+					);
+			}
+
 			const row = await lockInventory(
 				tx,
 				item.variantId,
@@ -270,8 +565,61 @@ export async function receiveTransfer(
 		}
 
 		const items = await transferItems(tx, transfer.id);
+		const modes = await trackingModes(
+			tx,
+			items.map((item) => item.variantId),
+		);
 
 		for (const item of items) {
+			const units = await lockItemUnits(tx, item.id);
+			const mode = required(modes, item.variantId, "Variant not found");
+			if (mode === "SERIALIZED") {
+				if (units.length !== item.quantity) {
+					throw new ServiceError(
+						"CONFLICT",
+						"Transfer item unit count does not match its quantity",
+					);
+				}
+			} else if (units.length > 0) {
+				throw new ServiceError(
+					"CONFLICT",
+					"Quantity-tracked transfer items must not carry units",
+				);
+			}
+
+			for (const unit of units) {
+				if (unit.variantId !== item.variantId) {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} does not belong to this transfer item`,
+					);
+				}
+				if (unit.branchId !== transfer.fromBranchId) {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} is not at the source branch`,
+					);
+				}
+				if (unit.status !== "IN_TRANSFER") {
+					throw new ServiceError(
+						"CONFLICT",
+						`Unit ${unit.serial} is not in transit (status ${unit.status})`,
+					);
+				}
+			}
+
+			if (units.length > 0) {
+				await tx
+					.update(garmentUnits)
+					.set({ branchId: transfer.toBranchId, status: "IN_STOCK" })
+					.where(
+						inArray(
+							garmentUnits.id,
+							units.map((unit) => unit.id),
+						),
+					);
+			}
+
 			const row = await ensureAndLockInventory(
 				tx,
 				item.variantId,
@@ -329,7 +677,55 @@ export async function cancelTransfer(
 		const items = await transferItems(tx, transfer.id);
 
 		if (transfer.status === "DISPATCHED") {
+			const modes = await trackingModes(
+				tx,
+				items.map((item) => item.variantId),
+			);
+
 			for (const item of items) {
+				const units = await lockItemUnits(tx, item.id);
+				const mode = required(modes, item.variantId, "Variant not found");
+				if (mode === "SERIALIZED") {
+					if (units.length !== item.quantity) {
+						throw new ServiceError(
+							"CONFLICT",
+							"Transfer item unit count does not match its quantity",
+						);
+					}
+				} else if (units.length > 0) {
+					throw new ServiceError(
+						"CONFLICT",
+						"Quantity-tracked transfer items must not carry units",
+					);
+				}
+
+				for (const unit of units) {
+					if (unit.branchId !== transfer.fromBranchId) {
+						throw new ServiceError(
+							"CONFLICT",
+							`Unit ${unit.serial} is not at the source branch`,
+						);
+					}
+					if (unit.status !== "IN_TRANSFER") {
+						throw new ServiceError(
+							"CONFLICT",
+							`Unit ${unit.serial} is not in transit (status ${unit.status})`,
+						);
+					}
+				}
+
+				if (units.length > 0) {
+					await tx
+						.update(garmentUnits)
+						.set({ status: "IN_STOCK" })
+						.where(
+							inArray(
+								garmentUnits.id,
+								units.map((unit) => unit.id),
+							),
+						);
+				}
+
 				const row = await lockInventory(
 					tx,
 					item.variantId,
@@ -431,6 +827,8 @@ export async function listTransfers(db: Database, input: ListTransfersInput) {
 			sku: item.sku,
 			size: item.size,
 			colour: item.colour,
+			unitIds: item.units.map((unit) => unit.id),
+			units: item.units,
 			product: {
 				id: item.productId,
 				name: item.productName,
@@ -468,6 +866,8 @@ export async function getTransfer(db: Database, transferId: string) {
 			sku: item.sku,
 			size: item.size,
 			colour: item.colour,
+			unitIds: item.units.map((unit) => unit.id),
+			units: item.units,
 			product: {
 				id: item.productId,
 				name: item.productName,

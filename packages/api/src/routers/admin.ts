@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { branchScopeFor, requireRole, type StaffRole } from "../authz";
+import {
+	branchScopeFor,
+	INVENTORY_ROLES,
+	requireRole,
+	type StaffRole,
+} from "../authz";
 import type { Context } from "../context";
 import { authedProcedure, router } from "../index";
 import * as auditService from "../services/admin/audit";
@@ -10,6 +15,8 @@ import * as customersService from "../services/admin/customers";
 import * as loyaltyRulesService from "../services/admin/loyalty";
 import * as reportsService from "../services/admin/reports";
 import * as usersService from "../services/admin/users";
+import * as inventoryService from "../services/inventory";
+import * as unitsService from "../services/units";
 import { runService } from "./errors";
 
 /** A-001: catalogue and settings writes are OWNER/MANAGER. */
@@ -50,6 +57,16 @@ const REPORT_ROLES = [
 ] as const satisfies readonly StaffRole[];
 
 const staffRole = z.enum(["OWNER", "MANAGER", "SALES", "INVENTORY"]);
+
+const unitStatus = z.enum([
+	"IN_STOCK",
+	"RESERVED",
+	"SOLD",
+	"IN_TRANSFER",
+	"DAMAGED",
+]);
+
+const trackingMode = z.enum(["QUANTITY", "SERIALIZED"]);
 
 const pagination = {
 	limit: z.number().int().min(1).max(100).default(20),
@@ -229,6 +246,26 @@ const productsRouter = router({
 				);
 			}),
 	}),
+});
+
+/** Variant-wide settings that are not part of the product edit form. */
+const variantsRouter = router({
+	/** U-004: guarded QUANTITY <-> SERIALIZED switch, OWNER/MANAGER only. */
+	setTrackingMode: authedProcedure
+		.input(z.object({ variantId: z.uuid(), mode: trackingMode }))
+		.mutation(async ({ ctx, input }) => {
+			const caller = await requireRole(
+				ctx.db,
+				ctx.session,
+				CATALOGUE_WRITE_ROLES,
+			);
+			return runService(() =>
+				unitsService.setTrackingMode(ctx.db, {
+					...input,
+					actorUserId: caller.userId,
+				}),
+			);
+		}),
 });
 
 const imagesRouter = router({
@@ -731,12 +768,108 @@ const auditRouter = router({
 });
 
 /**
+ * Serialized garment units. Reads and stock operations follow the inventory
+ * roles (OWNER/MANAGER/INVENTORY) and are branch-scoped; switching a variant's
+ * tracking mode is a catalogue change restricted to OWNER/MANAGER.
+ */
+const unitsRouter = router({
+	list: authedProcedure
+		.input(
+			z.object({
+				branchId: z.uuid().optional(),
+				variantId: z.uuid().optional(),
+				status: unitStatus.optional(),
+				search: z.string().trim().min(1).max(100).optional(),
+				...pagination,
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			const caller = input.branchId
+				? await requireRole(
+						ctx.db,
+						ctx.session,
+						INVENTORY_ROLES,
+						input.branchId,
+					)
+				: await requireRole(ctx.db, ctx.session, INVENTORY_ROLES);
+			return await unitsService.listUnits(ctx.db, {
+				...input,
+				branchIds: branchScopeFor(caller, INVENTORY_ROLES),
+			});
+		}),
+
+	/** Receive units for a SERIALIZED variant (serials generated if omitted). */
+	receive: authedProcedure
+		.input(
+			z.object({
+				variantId: z.uuid(),
+				branchId: z.uuid(),
+				quantity: z.number().int().positive().max(1_000_000),
+				serials: z
+					.array(z.string().trim().min(1).max(120))
+					.max(1_000)
+					.optional(),
+				manufacturerCodes: z
+					.array(z.string().trim().max(120).nullable())
+					.max(1_000)
+					.optional(),
+				reference: z.string().trim().min(1).max(120),
+				note: z.string().trim().max(500).optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const caller = await requireRole(
+				ctx.db,
+				ctx.session,
+				INVENTORY_ROLES,
+				input.branchId,
+			);
+			return runService(() =>
+				inventoryService.receiveStock(ctx.db, {
+					...input,
+					actorUserId: caller.userId,
+				}),
+			);
+		}),
+
+	/** Write off an IN_STOCK unit as damaged; it can never be sold again. */
+	damage: authedProcedure
+		.input(
+			z.object({
+				unitId: z.uuid(),
+				reason: z.string().trim().min(1).max(300),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const unit = await runService(() =>
+				unitsService.getUnit(ctx.db, input.unitId),
+			);
+			const caller = await requireRole(
+				ctx.db,
+				ctx.session,
+				INVENTORY_ROLES,
+				unit.branchId,
+			);
+			return runService(() =>
+				ctx.db.transaction((tx) =>
+					unitsService.damageUnit(tx, {
+						unitId: input.unitId,
+						reason: input.reason,
+						actorUserId: caller.userId,
+					}),
+				),
+			);
+		}),
+});
+
+/**
  * Staff administration (FR-14). Every procedure authorizes server-side with
  * `requireRole`; branch ids from the client are only ever checked against the
  * caller's database assignments.
  */
 export const adminRouter = router({
 	products: productsRouter,
+	variants: variantsRouter,
 	images: imagesRouter,
 	categories: categoriesRouter,
 	occasions: occasionsRouter,
@@ -746,4 +879,5 @@ export const adminRouter = router({
 	customers: customersRouter,
 	reports: reportsRouter,
 	audit: auditRouter,
+	units: unitsRouter,
 });

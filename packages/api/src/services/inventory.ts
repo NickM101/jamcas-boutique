@@ -11,6 +11,7 @@ import {
 import { and, eq } from "drizzle-orm";
 
 import { ServiceError } from "./errors";
+import { type GarmentUnitRow, receiveUnits } from "./units";
 
 /** A Drizzle transaction, so helpers work inside `db.transaction`. */
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -31,6 +32,14 @@ export type ReceiveStockInput = {
 	reference: string;
 	note?: string | null;
 	actorUserId: string;
+	/** Explicit serials for SERIALIZED variants (generated when omitted). */
+	serials?: string[];
+	manufacturerCodes?: (string | null)[];
+};
+
+/** The updated projection, plus the received units for serialized variants. */
+export type ReceiveStockResult = typeof inventory.$inferSelect & {
+	units?: GarmentUnitRow[];
 };
 
 async function assertVariantAndBranch(
@@ -242,8 +251,14 @@ export async function adjustStock(db: Database, input: AdjustStockInput) {
  * Receive stock from outside the boutique (P-004): a RECEIPT movement with an
  * external reference. Not idempotent by itself; the reference is recorded for
  * audit and reconciliation.
+ *
+ * SERIALIZED variants are received through `receiveUnits` (one garment row per
+ * unit), while QUANTITY variants keep the plain projection update.
  */
-export async function receiveStock(db: Database, input: ReceiveStockInput) {
+export async function receiveStock(
+	db: Database,
+	input: ReceiveStockInput,
+): Promise<ReceiveStockResult> {
 	if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
 		throw new ServiceError(
 			"BAD_REQUEST",
@@ -255,6 +270,40 @@ export async function receiveStock(db: Database, input: ReceiveStockInput) {
 	}
 
 	return await db.transaction(async (tx) => {
+		// Lock the variant so a concurrent tracking-mode switch cannot change
+		// how this receipt is applied between the check and the write. Receipts
+		// of the same variant then serialise on this row (they already shared
+		// the inventory row lock below).
+		const [variant] = await tx
+			.select({ trackingMode: productVariants.trackingMode })
+			.from(productVariants)
+			.where(eq(productVariants.id, input.variantId))
+			.for("update");
+		if (!variant) {
+			throw new ServiceError("NOT_FOUND", "Variant not found");
+		}
+
+		if (variant.trackingMode === "SERIALIZED") {
+			const received = await receiveUnits(tx, {
+				variantId: input.variantId,
+				branchId: input.branchId,
+				quantity: input.quantity,
+				serials: input.serials,
+				manufacturerCodes: input.manufacturerCodes,
+				actorUserId: input.actorUserId,
+				reference: input.reference,
+				note: input.note,
+			});
+			return { ...received.inventory, units: received.units };
+		}
+
+		if (input.serials !== undefined || input.manufacturerCodes !== undefined) {
+			throw new ServiceError(
+				"BAD_REQUEST",
+				"Serials and manufacturer codes only apply to serialized variants",
+			);
+		}
+
 		await assertVariantAndBranch(tx, input.variantId, input.branchId);
 		const row = await ensureAndLockInventory(
 			tx,

@@ -60,6 +60,11 @@ import {
 	saleStatusHistory,
 	sales,
 } from "./schema/sales";
+import {
+	garmentUnits,
+	saleItemUnits,
+	stockTransferItemUnits,
+} from "./schema/units";
 import { seed } from "./seed";
 
 /**
@@ -89,6 +94,11 @@ beforeEach(async () => {
 		TRUNCATE TABLE
 			"notifications",
 			"audit_logs",
+			"return_item_units",
+			"sale_item_units",
+			"reservation_allocation_units",
+			"stock_transfer_item_units",
+			"garment_units",
 			"refunds",
 			"return_status_history",
 			"return_items",
@@ -138,6 +148,11 @@ afterAll(async () => {
 		TRUNCATE TABLE
 			"notifications",
 			"audit_logs",
+			"return_item_units",
+			"sale_item_units",
+			"reservation_allocation_units",
+			"stock_transfer_item_units",
+			"garment_units",
 			"refunds",
 			"return_status_history",
 			"return_items",
@@ -261,6 +276,43 @@ async function createCatalogueFixture() {
 			.returning(),
 	);
 	return { branch, otherBranch, category, product, variant };
+}
+
+/** Catalogue with a SERIALIZED variant and one received garment unit. */
+async function createUnitFixture() {
+	const { branch, otherBranch, category, product, variant } =
+		await createCatalogueFixture();
+	const serializedVariant = one(
+		await db
+			.insert(productVariants)
+			.values({
+				productId: product.id,
+				sku: "SKU-SER-001",
+				size: "S",
+				trackingMode: "SERIALIZED",
+			})
+			.returning(),
+	);
+	const unit = one(
+		await db
+			.insert(garmentUnits)
+			.values({
+				variantId: serializedVariant.id,
+				branchId: branch.id,
+				serial: "SER-000001",
+				manufacturerCode: "MFR-000001",
+			})
+			.returning(),
+	);
+	return {
+		branch,
+		otherBranch,
+		category,
+		product,
+		variant,
+		serializedVariant,
+		unit,
+	};
 }
 
 async function createAuthUser(id: string) {
@@ -724,6 +776,232 @@ describe("stock transfer constraints", () => {
 				constraint: "stock_transfer_items_quantity_positive_check",
 			},
 		);
+	});
+});
+
+describe("garment unit constraints", () => {
+	test("defaults variants to quantity tracking and rejects a non-positive sequence", async () => {
+		const { variant } = await createCatalogueFixture();
+		expect(variant.trackingMode).toBe("QUANTITY");
+		expect(variant.nextUnitSequence).toBe(1);
+
+		await expectDbError(
+			() =>
+				db
+					.update(productVariants)
+					.set({ nextUnitSequence: 0 })
+					.where(eq(productVariants.id, variant.id)),
+			{
+				errno: "23514",
+				constraint: "product_variants_next_unit_sequence_check",
+			},
+		);
+	});
+
+	test("rejects a duplicate serial", async () => {
+		const { unit, serializedVariant, branch } = await createUnitFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(garmentUnits)
+					.values({
+						variantId: serializedVariant.id,
+						branchId: branch.id,
+						serial: unit.serial,
+					})
+					.returning(),
+			{ errno: "23505", constraint: "garment_units_serial_key" },
+		);
+	});
+
+	test("rejects a blank serial", async () => {
+		const { serializedVariant, branch } = await createUnitFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(garmentUnits)
+					.values({
+						variantId: serializedVariant.id,
+						branchId: branch.id,
+						serial: "   ",
+					})
+					.returning(),
+			{ errno: "23514", constraint: "garment_units_serial_not_empty_check" },
+		);
+	});
+
+	test("deduplicates manufacturer codes but allows many NULLs", async () => {
+		const { unit, serializedVariant, branch } = await createUnitFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.insert(garmentUnits)
+					.values({
+						variantId: serializedVariant.id,
+						branchId: branch.id,
+						serial: "SER-000002",
+						manufacturerCode: unit.manufacturerCode,
+					})
+					.returning(),
+			{ errno: "23505", constraint: "garment_units_manufacturer_code_key" },
+		);
+
+		// A unique index treats NULLs as distinct, so units without a
+		// manufacturer code are not limited.
+		await db.insert(garmentUnits).values([
+			{
+				variantId: serializedVariant.id,
+				branchId: branch.id,
+				serial: "SER-000003",
+			},
+			{
+				variantId: serializedVariant.id,
+				branchId: branch.id,
+				serial: "SER-000004",
+			},
+		]);
+	});
+
+	test("restricts deleting a variant or branch referenced by a unit", async () => {
+		const { serializedVariant, branch } = await createUnitFixture();
+
+		await expectDbError(
+			() =>
+				db
+					.delete(productVariants)
+					.where(eq(productVariants.id, serializedVariant.id)),
+			{
+				errno: "23001",
+				constraint: "garment_units_variant_id_product_variants_id_fkey",
+			},
+		);
+
+		await expectDbError(
+			() => db.delete(branches).where(eq(branches.id, branch.id)),
+			{
+				errno: "23001",
+				constraint: "garment_units_branch_id_branches_id_fkey",
+			},
+		);
+	});
+
+	test("cascades transfer item links and restricts deleting a linked unit", async () => {
+		const { unit, branch, otherBranch, serializedVariant } =
+			await createUnitFixture();
+		const transfer = one(
+			await db
+				.insert(stockTransfers)
+				.values({
+					reference: "TRF-UNIT-1",
+					fromBranchId: branch.id,
+					toBranchId: otherBranch.id,
+				})
+				.returning(),
+		);
+		const item = one(
+			await db
+				.insert(stockTransferItems)
+				.values({
+					transferId: transfer.id,
+					variantId: serializedVariant.id,
+					quantity: 1,
+				})
+				.returning(),
+		);
+		await db
+			.insert(stockTransferItemUnits)
+			.values({ transferItemId: item.id, garmentUnitId: unit.id });
+
+		// The unit can only ever be linked to one holder of this kind.
+		const secondTransfer = one(
+			await db
+				.insert(stockTransfers)
+				.values({
+					reference: "TRF-UNIT-2",
+					fromBranchId: branch.id,
+					toBranchId: otherBranch.id,
+				})
+				.returning(),
+		);
+		const secondItem = one(
+			await db
+				.insert(stockTransferItems)
+				.values({
+					transferId: secondTransfer.id,
+					variantId: serializedVariant.id,
+					quantity: 1,
+				})
+				.returning(),
+		);
+		await expectDbError(
+			() =>
+				db
+					.insert(stockTransferItemUnits)
+					.values({ transferItemId: secondItem.id, garmentUnitId: unit.id })
+					.returning(),
+			{
+				errno: "23505",
+				constraint: "stock_transfer_item_units_garment_unit_key",
+			},
+		);
+
+		await expectDbError(
+			() => db.delete(garmentUnits).where(eq(garmentUnits.id, unit.id)),
+			{
+				errno: "23001",
+				constraint:
+					"stock_transfer_item_units_garment_unit_id_garment_units_id_fkey",
+			},
+		);
+
+		await db.delete(stockTransfers).where(eq(stockTransfers.id, transfer.id));
+		const [remaining] = await db
+			.select({ total: count() })
+			.from(stockTransferItemUnits)
+			.where(eq(stockTransferItemUnits.transferItemId, item.id));
+		expect(remaining?.total).toBe(0);
+	});
+
+	test("cascades sale item unit links", async () => {
+		const { sale, variant } = await createSaleFixture();
+		const unit = one(
+			await db
+				.insert(garmentUnits)
+				.values({
+					variantId: variant.id,
+					branchId: sale.branchId,
+					serial: "SER-SALE-1",
+				})
+				.returning(),
+		);
+		const line = one(
+			await db
+				.insert(saleItems)
+				.values({
+					saleId: sale.id,
+					variantId: variant.id,
+					quantity: 1,
+					unitPriceMinor: 100,
+					lineTotalMinor: 100,
+					skuSnapshot: "SKU-001",
+					productNameSnapshot: "Aurora Maxi Dress",
+				})
+				.returning(),
+		);
+		await db
+			.insert(saleItemUnits)
+			.values({ saleItemId: line.id, garmentUnitId: unit.id });
+
+		await db.delete(saleItems).where(eq(saleItems.id, line.id));
+
+		const [remaining] = await db
+			.select({ total: count() })
+			.from(saleItemUnits)
+			.where(eq(saleItemUnits.saleItemId, line.id));
+		expect(remaining?.total).toBe(0);
 	});
 });
 

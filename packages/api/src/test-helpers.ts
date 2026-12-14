@@ -67,6 +67,11 @@ export async function resetDatabase(db: Database) {
 		TRUNCATE TABLE
 			"notifications",
 			"audit_logs",
+			"return_item_units",
+			"sale_item_units",
+			"reservation_allocation_units",
+			"stock_transfer_item_units",
+			"garment_units",
 			"refunds",
 			"return_status_history",
 			"return_items",
