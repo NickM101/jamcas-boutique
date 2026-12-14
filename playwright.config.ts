@@ -23,6 +23,10 @@ import { defineConfig, devices } from "@playwright/test";
 // - admin: the administration specs. They mutate shared state (branch
 //   settings, the customer's role assignments and the audit trail), so they
 //   run after every project that signs in as the customer.
+// - notifications: the inbox/bell specs. They act as the same customer as the
+//   reservation, checkout and loyalty projects, so they run after all of them
+//   (and after admin, which mutates the customer's roles and branch settings)
+//   to keep unread-count deltas deterministic.
 // - pwa: installability and offline fallback. The web server runs with
 //   NEXT_PUBLIC_ENABLE_SW=1 so the service worker registers in development.
 //   The project runs without parallelism because service worker caches are
@@ -52,6 +56,7 @@ export default defineConfig({
 				"**/loyalty.spec.ts",
 				"**/measurements-recs.spec.ts",
 				"**/admin.spec.ts",
+				"**/notifications.spec.ts",
 				"**/pwa.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
@@ -112,6 +117,23 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				storageState: "e2e/.auth/staff.json",
 			},
+		},
+		{
+			// Runs after every project that shares the customer session: the
+			// specs assert unread-count deltas on that account. Serial mode
+			// inside the spec keeps the reservation/staff/sale steps ordered.
+			name: "notifications",
+			testMatch: "**/notifications.spec.ts",
+			dependencies: [
+				"setup",
+				"reservations",
+				"customer",
+				"loyalty",
+				"measurements",
+				"admin",
+			],
+			fullyParallel: false,
+			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "pwa",
