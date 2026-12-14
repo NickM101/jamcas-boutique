@@ -50,6 +50,10 @@ lerna-debug.log*
 # Testing
 coverage
 .nyc_output
+.vitest/
+playwright-report/
+test-results/
+blob-report/
 
 # Misc
 *.tgz
