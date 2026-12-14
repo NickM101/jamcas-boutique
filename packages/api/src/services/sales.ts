@@ -40,6 +40,11 @@ import { recordForProfileBestEffort } from "./engagement";
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
 import { earnForSale, redeemForSale } from "./loyalty";
+import {
+	branchStaffUserIds,
+	customerProfileUserId,
+	notify,
+} from "./notifications";
 import type { PaymentProvider } from "./payments";
 
 /**
@@ -345,6 +350,70 @@ async function loadSaleItems(
 		.from(saleItems)
 		.where(eq(saleItems.saleId, saleId))
 		.orderBy(asc(saleItems.skuSnapshot));
+}
+
+/** Format KES minor units by integer arithmetic only (P-001). */
+function formatMinor(amountMinor: number): string {
+	const units = Math.trunc(amountMinor / 100);
+	const cents = Math.abs(amountMinor % 100)
+		.toString()
+		.padStart(2, "0");
+	return `KES ${units}.${cents}`;
+}
+
+/** Inbox notice for the sale's customer, if it has a profile (N-002). */
+async function notifySaleCustomer(
+	tx: Transaction,
+	sale: { id: string; customerProfileId: string | null },
+	entry: {
+		type: "SALE_PAID" | "SALE_COMPLETED" | "PAYMENT_RECEIVED";
+		title: string;
+		body: string;
+		dedupeKey: string;
+	},
+): Promise<void> {
+	if (!sale.customerProfileId) {
+		return;
+	}
+	const userId = await customerProfileUserId(tx, sale.customerProfileId);
+	if (!userId) {
+		return;
+	}
+	await notify(tx, [
+		{
+			recipientUserId: userId,
+			type: entry.type,
+			title: entry.title,
+			body: entry.body,
+			entityType: "SALE",
+			entityId: sale.id,
+			dedupeKey: entry.dedupeKey,
+		},
+	]);
+}
+
+/** Branch staff notice for a paid online sale (N-002). */
+async function notifyStaffNewOnlineSale(
+	tx: Transaction,
+	sale: { id: string; reference: string; branchId: string },
+): Promise<void> {
+	const staffIds = await branchStaffUserIds(tx, sale.branchId, [
+		"OWNER",
+		"MANAGER",
+		"SALES",
+	]);
+	await notify(
+		tx,
+		staffIds.map((userId) => ({
+			recipientUserId: userId,
+			type: "STAFF_NEW_ONLINE_SALE" as const,
+			title: "New online sale",
+			body: `Online sale ${sale.reference} was paid and is ready to prepare.`,
+			entityType: "SALE",
+			entityId: sale.id,
+			dedupeKey: `STAFF_NEW_ONLINE_SALE:${sale.id}:${userId}`,
+		})),
+	);
 }
 
 /**
@@ -1131,6 +1200,13 @@ export async function addPosPayment(
 			recordCompletedEvent = true;
 		}
 
+		await notifySaleCustomer(tx, sale, {
+			type: "PAYMENT_RECEIVED",
+			title: "Payment received",
+			body: `We received ${formatMinor(input.amountMinor)} for sale ${sale.reference}.`,
+			dedupeKey: `PAYMENT_RECEIVED:${payment.id}`,
+		});
+
 		return await loadSaleDetail(tx, sale.id);
 	});
 
@@ -1425,6 +1501,13 @@ export async function confirmOnlinePayment(
 			reason: `Online payment confirmed (${input.provider.name})`,
 		});
 		await earnForSale(tx, sale.id);
+		await notifySaleCustomer(tx, sale, {
+			type: "SALE_PAID",
+			title: "Payment received",
+			body: `We received your payment for sale ${sale.reference}. Your order is paid.`,
+			dedupeKey: `SALE_PAID:${sale.id}`,
+		});
+		await notifyStaffNewOnlineSale(tx, sale);
 
 		const [updated] = await tx
 			.select()
@@ -1615,6 +1698,12 @@ export async function completeSale(db: Database, input: CompleteSaleInput) {
 			throw new ServiceError("CONFLICT", "Sale could not be completed");
 		}
 		await earnForSale(tx, sale.id);
+		await notifySaleCustomer(tx, sale, {
+			type: "SALE_COMPLETED",
+			title: "Sale completed",
+			body: `Sale ${sale.reference} is complete. Thank you for shopping with us.`,
+			dedupeKey: `SALE_COMPLETED:${sale.id}`,
+		});
 		return updated;
 	});
 

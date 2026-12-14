@@ -30,6 +30,12 @@ import {
 import { recordForProfileBestEffort } from "./engagement";
 import { ServiceError } from "./errors";
 import type { Transaction } from "./inventory";
+import {
+	branchStaffUserIds,
+	customerProfileUserId,
+	type NotificationType,
+	notify,
+} from "./notifications";
 
 /**
  * Reservations and fitting appointments (FR-07, FR-08; R-001..R-006).
@@ -459,6 +465,111 @@ async function recordHistory(
 	});
 }
 
+const RESERVATION_CUSTOMER_MESSAGES: Partial<
+	Record<
+		NotificationType,
+		{ title: string; body: (reference: string) => string }
+	>
+> = {
+	RESERVATION_READY: {
+		title: "Reservation ready",
+		body: (reference) =>
+			`Your garments for reservation ${reference} are ready. Please come for your fitting.`,
+	},
+	RESERVATION_CANCELLED: {
+		title: "Reservation cancelled",
+		body: (reference) => `Reservation ${reference} was cancelled.`,
+	},
+	RESERVATION_COMPLETED: {
+		title: "Reservation completed",
+		body: (reference) =>
+			`Your fitting for reservation ${reference} is complete.`,
+	},
+	RESERVATION_EXPIRED: {
+		title: "Reservation expired",
+		body: (reference) =>
+			`The hold for reservation ${reference} expired, so the items were released.`,
+	},
+	RESERVATION_NO_SHOW: {
+		title: "Reservation missed",
+		body: (reference) =>
+			`We marked reservation ${reference} as a no-show and released the items.`,
+	},
+};
+
+const RESERVATION_STATUS_NOTIFICATION: Partial<
+	Record<ReservationStatus, NotificationType>
+> = {
+	READY: "RESERVATION_READY",
+	COMPLETED: "RESERVATION_COMPLETED",
+	CANCELLED: "RESERVATION_CANCELLED",
+	EXPIRED: "RESERVATION_EXPIRED",
+	NO_SHOW: "RESERVATION_NO_SHOW",
+};
+
+/**
+ * Inbox notice for the reservation's customer (N-002). Runs inside the caller's
+ * transaction, and the dedupe key is the event plus reservation id, so a retry
+ * of the same transition never duplicates it.
+ */
+async function notifyReservationCustomer(
+	tx: Transaction,
+	reservation: {
+		id: string;
+		reference: string;
+		customerProfileId: string;
+	},
+	type: NotificationType,
+): Promise<void> {
+	const message = RESERVATION_CUSTOMER_MESSAGES[type];
+	if (!message) {
+		return;
+	}
+	const userId = await customerProfileUserId(tx, reservation.customerProfileId);
+	if (!userId) {
+		return;
+	}
+	await notify(tx, [
+		{
+			recipientUserId: userId,
+			type,
+			title: message.title,
+			body: message.body(reservation.reference),
+			entityType: "RESERVATION",
+			entityId: reservation.id,
+			dedupeKey: `${type}:${reservation.id}`,
+		},
+	]);
+}
+
+async function notifyReservationStaff(
+	tx: Transaction,
+	input: {
+		branchId: string;
+		reservationId: string;
+		reference: string;
+		startAt: Date;
+	},
+): Promise<void> {
+	const staffIds = await branchStaffUserIds(tx, input.branchId, [
+		"OWNER",
+		"MANAGER",
+		"SALES",
+	]);
+	await notify(
+		tx,
+		staffIds.map((userId) => ({
+			recipientUserId: userId,
+			type: "STAFF_NEW_RESERVATION" as const,
+			title: "New reservation",
+			body: `Reservation ${input.reference} was booked for ${input.startAt.toISOString()}.`,
+			entityType: "RESERVATION",
+			entityId: input.reservationId,
+			dedupeKey: `STAFF_NEW_RESERVATION:${input.reservationId}:${userId}`,
+		})),
+	);
+}
+
 /* ------------------------------------------------------------------ */
 /* Availability                                                        */
 /* ------------------------------------------------------------------ */
@@ -777,6 +888,30 @@ export async function createReservation(
 			reason: "Reservation created",
 		});
 
+		await notify(tx, [
+			{
+				recipientUserId: profile.userId,
+				type: "RESERVATION_CONFIRMED",
+				title:
+					status === "CONFIRMED"
+						? "Reservation confirmed"
+						: "Reservation received",
+				body:
+					status === "CONFIRMED"
+						? `Your reservation ${reservation.reference} is confirmed for ${slot.startAt.toISOString()}.`
+						: `Your reservation ${reservation.reference} is awaiting confirmation.`,
+				entityType: "RESERVATION",
+				entityId: reservation.id,
+				dedupeKey: `RESERVATION_CONFIRMED:${reservation.id}`,
+			},
+		]);
+		await notifyReservationStaff(tx, {
+			branchId: input.branchId,
+			reservationId: reservation.id,
+			reference: reservation.reference,
+			startAt: slot.startAt,
+		});
+
 		return {
 			...reservation,
 			appointment,
@@ -1042,6 +1177,7 @@ export async function cancelReservation(
 			actorUserId: input.actorUserId,
 			reason: input.reason ?? "Reservation cancelled",
 		});
+		await notifyReservationCustomer(tx, reservation, "RESERVATION_CANCELLED");
 
 		return {
 			...reservation,
@@ -1091,6 +1227,11 @@ async function transition(
 			actorUserId: input.actorUserId,
 			reason: input.reason ?? options.defaultReason,
 		});
+
+		const customerType = RESERVATION_STATUS_NOTIFICATION[options.to];
+		if (customerType) {
+			await notifyReservationCustomer(tx, reservation, customerType);
+		}
 
 		return {
 			...reservation,
@@ -1206,6 +1347,11 @@ export async function overrideStatus(db: Database, input: OverrideStatusInput) {
 			reason: input.reason.trim(),
 		});
 
+		const customerType = RESERVATION_STATUS_NOTIFICATION[input.toStatus];
+		if (customerType) {
+			await notifyReservationCustomer(tx, reservation, customerType);
+		}
+
 		return {
 			...reservation,
 			status: input.toStatus,
@@ -1273,6 +1419,7 @@ export async function expireReservations(
 				actorUserId: null,
 				reason: "Stock hold expired",
 			});
+			await notifyReservationCustomer(tx, reservation, "RESERVATION_EXPIRED");
 
 			return true;
 		});

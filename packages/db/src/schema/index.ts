@@ -6,5 +6,6 @@ export * from "./customers";
 export * from "./engagement";
 export * from "./inventory";
 export * from "./loyalty";
+export * from "./notifications";
 export * from "./reservations";
 export * from "./sales";

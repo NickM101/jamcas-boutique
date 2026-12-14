@@ -6,10 +6,12 @@ import {
 	products,
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
+import { customerProfiles } from "@jamcas-boutique/db/schema/customers";
 import {
 	inventory,
 	stockMovements,
 } from "@jamcas-boutique/db/schema/inventory";
+import { notifications } from "@jamcas-boutique/db/schema/notifications";
 import {
 	reservationAllocations,
 	reservationItems,
@@ -272,6 +274,64 @@ describe("POS sales", () => {
 		expect(await saleMovements(sale.id)).toHaveLength(1);
 	});
 
+	test("notifies a known customer when a balance payment is recorded", async () => {
+		const fixture = await branchFixture();
+		const customer = await createCustomer(db);
+		const profile = one(
+			await db
+				.insert(customerProfiles)
+				.values({ userId: customer.userId })
+				.returning(),
+		);
+
+		const sale = await createPosSale(
+			db,
+			posInput(fixture, {
+				customerProfileId: profile.id,
+				payments: [{ method: "CASH", amountMinor: 40_000 }],
+			}),
+		);
+		await addPosPayment(db, {
+			saleId: sale.id,
+			method: "MPESA",
+			amountMinor: 60_000,
+			idempotencyKey: `balance-${randomUUID()}`,
+			actorUserId: fixture.staff.userId,
+		});
+
+		const rows = await db
+			.select()
+			.from(notifications)
+			.where(
+				and(
+					eq(notifications.entityId, sale.id),
+					eq(notifications.type, "PAYMENT_RECEIVED"),
+				),
+			);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.recipientUserId).toBe(customer.userId);
+
+		// A walk-in sale without a customer profile sends nothing.
+		const walkIn = await createPosSale(
+			db,
+			posInput(fixture, {
+				payments: [{ method: "CASH", amountMinor: 40_000 }],
+			}),
+		);
+		await addPosPayment(db, {
+			saleId: walkIn.id,
+			method: "MPESA",
+			amountMinor: 60_000,
+			idempotencyKey: `balance-${randomUUID()}`,
+			actorUserId: fixture.staff.userId,
+		});
+		const walkInRows = await db
+			.select()
+			.from(notifications)
+			.where(eq(notifications.entityId, walkIn.id));
+		expect(walkInRows).toHaveLength(0);
+	});
+
 	test("rejects overpayment on creation and on later payments", async () => {
 		const fixture = await branchFixture();
 
@@ -494,6 +554,64 @@ describe("online checkout", () => {
 			actorUserId: fixture.staff.userId,
 		});
 		expect(again.status).toBe("COMPLETED");
+	});
+
+	test("notifies customer and branch staff once when an online sale is paid and completed", async () => {
+		const fixture = await branchFixture({ stock: 2 });
+		const owner = await createStaff(db, { role: "OWNER", branchId: null });
+		const customer = await createCustomer(db);
+		const provider = new MockPaymentProvider();
+		const checkout = await createOnlineCheckout(
+			db,
+			checkoutInput(fixture, customer.userId, provider),
+		);
+
+		await confirmOnlinePayment(db, {
+			reference: checkout.reference,
+			provider,
+			eventId: "evt-notify",
+		});
+		// A retried callback must not duplicate the notices.
+		await confirmOnlinePayment(db, {
+			reference: checkout.reference,
+			provider,
+			eventId: "evt-notify",
+		});
+
+		const rows = await db
+			.select()
+			.from(notifications)
+			.where(eq(notifications.entityId, checkout.sale.id));
+		const paid = rows.filter((row) => row.type === "SALE_PAID");
+		expect(paid).toHaveLength(1);
+		expect(paid[0]?.recipientUserId).toBe(customer.userId);
+		expect(
+			rows
+				.filter((row) => row.type === "STAFF_NEW_ONLINE_SALE")
+				.map((row) => row.recipientUserId)
+				.sort(),
+		).toEqual([fixture.staff.userId, owner.userId].sort());
+
+		await completeSale(db, {
+			saleId: checkout.sale.id,
+			actorUserId: fixture.staff.userId,
+		});
+		await completeSale(db, {
+			saleId: checkout.sale.id,
+			actorUserId: fixture.staff.userId,
+		});
+
+		const completed = await db
+			.select()
+			.from(notifications)
+			.where(
+				and(
+					eq(notifications.entityId, checkout.sale.id),
+					eq(notifications.type, "SALE_COMPLETED"),
+				),
+			);
+		expect(completed).toHaveLength(1);
+		expect(completed[0]?.recipientUserId).toBe(customer.userId);
 	});
 
 	test("rejects a verified amount that does not match the sale total", async () => {

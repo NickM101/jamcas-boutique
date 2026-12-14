@@ -11,6 +11,7 @@ export const relations = {
 	...schema.engagementRelations,
 	...schema.inventoryRelations,
 	...schema.loyaltyRelations,
+	...schema.notificationRelations,
 	...schema.reservationsRelations,
 	...schema.salesRelations,
 	...schema.authRelations,

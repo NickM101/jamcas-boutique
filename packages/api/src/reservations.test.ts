@@ -11,6 +11,7 @@ import {
 } from "@jamcas-boutique/db/schema/catalogue";
 import { customerProfiles } from "@jamcas-boutique/db/schema/customers";
 import { inventory } from "@jamcas-boutique/db/schema/inventory";
+import { notifications } from "@jamcas-boutique/db/schema/notifications";
 import {
 	appointments,
 	reservationAllocations,
@@ -26,6 +27,7 @@ import {
 	createReservation,
 	expireReservations,
 	markNoShow,
+	markReady,
 	overrideStatus,
 } from "./services/reservations";
 import {
@@ -436,6 +438,51 @@ describe("allocation", () => {
 			reserved: 2,
 			available: 3,
 		});
+	});
+
+	test("notifies the customer and branch staff once per reservation event", async () => {
+		const fixture = await branchFixture();
+		const owner = await createStaff(db, { role: "OWNER", branchId: null });
+		const sales = await createStaff(db, {
+			role: "SALES",
+			branchId: fixture.branch.id,
+		});
+		const customer = await createCustomer(db, { fullName: "Wanjiku Kamau" });
+
+		const created = await book(fixture, customer);
+
+		const rows = await db
+			.select()
+			.from(notifications)
+			.where(eq(notifications.entityId, created.id));
+		expect(
+			rows
+				.filter((row) => row.recipientUserId === customer.userId)
+				.map((row) => row.type),
+		).toEqual(["RESERVATION_CONFIRMED"]);
+		expect(
+			rows
+				.filter((row) => row.type === "STAFF_NEW_RESERVATION")
+				.map((row) => row.recipientUserId)
+				.sort(),
+		).toEqual([sales.userId, owner.userId].sort());
+
+		await markReady(db, {
+			reservationId: created.id,
+			actorUserId: sales.userId,
+		});
+
+		const ready = await db
+			.select()
+			.from(notifications)
+			.where(
+				and(
+					eq(notifications.entityId, created.id),
+					eq(notifications.type, "RESERVATION_READY"),
+				),
+			);
+		expect(ready).toHaveLength(1);
+		expect(ready[0]?.recipientUserId).toBe(customer.userId);
 	});
 });
 

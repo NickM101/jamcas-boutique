@@ -6,6 +6,7 @@ import { engagementRouter } from "./engagement";
 import { inventoryRouter } from "./inventory";
 import { loyaltyRouter } from "./loyalty";
 import { measurementsRouter } from "./measurements";
+import { notifications } from "./notifications";
 import { reservationsRouter } from "./reservations";
 import { salesRouter } from "./sales";
 import { transfersRouter } from "./transfers";
@@ -27,6 +28,7 @@ export const appRouter = router({
 	inventory: inventoryRouter,
 	loyalty: loyaltyRouter,
 	measurements: measurementsRouter,
+	notifications,
 	reservations: reservationsRouter,
 	sales: salesRouter,
 	transfers: transfersRouter,

@@ -34,6 +34,7 @@ import {
 	loyaltyRules,
 	loyaltyTransactions,
 } from "./schema/loyalty";
+import { notifications } from "./schema/notifications";
 import {
 	appointments,
 	reservationAllocations,
@@ -75,6 +76,7 @@ const db = createDb({ DATABASE_URL: resolveTestDatabaseUrl() });
 beforeEach(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"notifications",
 			"audit_logs",
 			"loyalty_transactions",
 			"loyalty_accounts",
@@ -116,6 +118,7 @@ beforeEach(async () => {
 afterAll(async () => {
 	await db.execute(sql`
 		TRUNCATE TABLE
+			"notifications",
 			"audit_logs",
 			"loyalty_transactions",
 			"loyalty_accounts",
@@ -803,6 +806,67 @@ describe("engagement event constraints", () => {
 			.where(eq(customerEvents.customerProfileId, profile.id));
 		expect(measurements?.total).toBe(0);
 		expect(events?.total).toBe(0);
+	});
+});
+
+describe("notification constraints", () => {
+	test("rejects a duplicate dedupe key", async () => {
+		const customer = await createAuthUser("notification-dedupe");
+		const base = {
+			recipientUserId: customer.id,
+			type: "RESERVATION_READY" as const,
+			title: "Reservation ready",
+			body: "Your garments are ready.",
+			dedupeKey: "RESERVATION_READY:one",
+		};
+		await db.insert(notifications).values(base);
+
+		await expectDbError(
+			() => db.insert(notifications).values(base).returning(),
+			{ errno: "23505", constraint: "notifications_dedupe_key_key" },
+		);
+	});
+
+	test("rejects a negative delivery attempt count", async () => {
+		const customer = await createAuthUser("notification-attempts");
+
+		await expectDbError(
+			() =>
+				db
+					.insert(notifications)
+					.values({
+						recipientUserId: customer.id,
+						type: "APPOINTMENT_REMINDER",
+						title: "Appointment reminder",
+						body: "Your fitting is soon.",
+						dedupeKey: "REMINDER:negative",
+						deliveryAttempts: -1,
+					})
+					.returning(),
+			{
+				errno: "23514",
+				constraint: "notifications_delivery_attempts_check",
+			},
+		);
+	});
+
+	test("deletes notifications when the recipient user is deleted", async () => {
+		const customer = await createAuthUser("notification-cascade");
+		await db.insert(notifications).values({
+			recipientUserId: customer.id,
+			type: "SALE_PAID",
+			title: "Payment received",
+			body: "We received your payment.",
+			dedupeKey: "SALE_PAID:cascade",
+		});
+
+		await db.delete(user).where(eq(user.id, customer.id));
+
+		const [remaining] = await db
+			.select({ total: count() })
+			.from(notifications)
+			.where(eq(notifications.recipientUserId, customer.id));
+		expect(remaining?.total).toBe(0);
 	});
 });
 

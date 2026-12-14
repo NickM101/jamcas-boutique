@@ -148,6 +148,28 @@ bun run deploy:api                   # fly deploy
 
 For more details, see the guide on [Deploying to Vercel](https://www.better-t-stack.dev/docs/guides/vercel).
 
+### Scheduled jobs
+
+All recurring maintenance runs through one idempotent runner (O-001, O-002):
+reservation expiry, online sale expiry, appointment reminders, notification
+dispatch, engagement event cleanup and notification cleanup.
+
+```bash
+bun run jobs:run
+```
+
+A single cron entry is enough:
+
+```cron
+*/15 * * * * cd /srv/jamcas-boutique && bun run jobs:run >> /var/log/jamcas-jobs.log 2>&1
+```
+
+The runner needs `DATABASE_URL` and, for external email delivery,
+`RESEND_API_KEY` and `NOTIFICATION_FROM_EMAIL` (without the key it uses the
+console provider; the in-app inbox is always persisted). Concurrent runs are
+safe: expiry locks rows, reminders and notifications dedupe on unique keys, and
+the dispatcher claims rows with `SKIP LOCKED`.
+
 ## Testing
 
 - `bun run test` runs every package suite through Turborepo: unit/component tests
@@ -208,6 +230,7 @@ jamcas-boutique/
 - `bun run db:migrate`: Run database migrations
 - `bun run db:seed`: Load deterministic development catalogue and inventory data (from `packages/db`)
 - `bun run db:check`: Fail if the Drizzle schema has changes without a committed migration
+- `bun run jobs:run`: Run the scheduled maintenance jobs once (expiry, reminders, notification dispatch and cleanups)
 - `bun run test`: Run all package test suites
 - `bun run test:e2e`: Run the Playwright end-to-end suite
 - `bun run db:studio`: Open database studio UI

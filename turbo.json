@@ -39,6 +39,9 @@
 		"db:seed": {
 			"cache": false
 		},
+		"jobs:run": {
+			"cache": false
+		},
 		"db:studio": {
 			"cache": false,
 			"persistent": true

@@ -1,0 +1,536 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "016af528-dff0-456f-b328-621a04df91e2",
+	"prevIds": ["a87d2e96-0f51-4c90-b52a-fb7ea249e2c8"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "notification_delivery_status"],
+			"writes": [
+				"s|enum|public.notification_delivery_status",
+				"n|enum|public.notification_delivery_status",
+				"e|enum|public.notification_delivery_status",
+				"n|type|public.notification_delivery_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "notification_type"],
+			"writes": [
+				"s|enum|public.notification_type",
+				"n|enum|public.notification_type",
+				"e|enum|public.notification_type",
+				"n|type|public.notification_type"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "notifications"],
+			"writes": [
+				"s|tbl|public.notifications",
+				"n|tbl|public.notifications",
+				"e|tbl|public.notifications",
+				"n|rel|public.notifications",
+				"n|type|public.notifications",
+				"n|rel|public.notifications_pkey",
+				"n|rel|public.notifications_dedupe_key_key"
+			],
+			"reads": [
+				"n|sch|public",
+				"n|enum|public.notification_type",
+				"n|enum|public.notification_delivery_status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"notifications",
+				"notifications_recipient_created_idx"
+			],
+			"writes": [
+				"s|idx|public.notifications_recipient_created_idx",
+				"n|idx|public.notifications_recipient_created_idx",
+				"e|idx|public.notifications_recipient_created_idx",
+				"n|rel|public.notifications_recipient_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.notifications",
+				"n|sch|public",
+				"n|col|public.notifications.recipient_user_id",
+				"n|col|public.notifications.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"notifications",
+				"notifications_delivery_status_created_idx"
+			],
+			"writes": [
+				"s|idx|public.notifications_delivery_status_created_idx",
+				"n|idx|public.notifications_delivery_status_created_idx",
+				"e|idx|public.notifications_delivery_status_created_idx",
+				"n|rel|public.notifications_delivery_status_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.notifications",
+				"n|sch|public",
+				"n|col|public.notifications.delivery_status",
+				"n|col|public.notifications.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"notifications",
+				"notifications_entity_idx"
+			],
+			"writes": [
+				"s|idx|public.notifications_entity_idx",
+				"n|idx|public.notifications_entity_idx",
+				"e|idx|public.notifications_entity_idx",
+				"n|rel|public.notifications_entity_idx"
+			],
+			"reads": [
+				"n|tbl|public.notifications",
+				"n|sch|public",
+				"n|col|public.notifications.entity_type",
+				"n|col|public.notifications.entity_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "notifications"],
+			"writes": [
+				"s|fk|public.notifications.notifications_recipient_user_id_user_id_fkey",
+				"n|fk|public.notifications.notifications_recipient_user_id_user_id_fkey",
+				"e|fk|public.notifications.notifications_recipient_user_id_user_id_fkey",
+				"n|con|public.notifications.notifications_recipient_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.notifications",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.notifications.recipient_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "notifications",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "notification_delivery_status",
+				"values": ["PENDING", "SENT", "FAILED", "SKIPPED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "notification_type",
+				"values": [
+					"RESERVATION_CONFIRMED",
+					"RESERVATION_READY",
+					"RESERVATION_CANCELLED",
+					"RESERVATION_COMPLETED",
+					"RESERVATION_EXPIRED",
+					"RESERVATION_NO_SHOW",
+					"SALE_PAID",
+					"SALE_COMPLETED",
+					"PAYMENT_RECEIVED",
+					"APPOINTMENT_REMINDER",
+					"STAFF_NEW_RESERVATION",
+					"STAFF_NEW_ONLINE_SALE"
+				],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "recipient_user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "type",
+				"type": "notification_type",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "title",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "body",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "entity_type",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "entity_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "read_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "delivery_status",
+				"type": "notification_delivery_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'PENDING'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "delivery_attempts",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "sent_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "delivery_error",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "dedupe_key",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_recipient_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "recipient_user_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_delivery_status_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "delivery_status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_entity_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "entity_type",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "entity_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_recipient_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["recipient_user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_dedupe_key_key",
+				"nameExplicit": false,
+				"columns": ["dedupe_key"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "notifications",
+				"name": "notifications_delivery_attempts_check",
+				"value": "\"delivery_attempts\" >= 0",
+				"entityType": "checks"
+			}
+		}
+	]
+}
