@@ -92,6 +92,21 @@ Measurements + recommendations slice decisions. Proposed defaults.
 | E-003 | Events older than 90 days are deleted by an idempotent cleanup script (cron wiring later). Opting out stops new events and deletes the customer's existing events; opting back in starts fresh.                                                                                                                                        | Proposed default |
 | E-004 | Recommendations are computed on demand from the last 90 days of events plus reservations and paid sales, using explainable rules (occasion affinity, recently viewed, in-stock only) with a human-readable reason. No ML and no sensitive attributes. Persisted recommendation runs are deferred until caching is needed.              | Proposed default |
 
+Administration slice decisions. Proposed defaults.
+
+| ID    | Decision                                                                                                                                                                                              | Status           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| A-001 | Administration lives under `/staff/admin`. Catalogue and branch settings are OWNER/MANAGER; user roles, branches and loyalty rules are OWNER-only.                                                    | Proposed default |
+| A-002 | Products and variants are never hard-deleted once referenced: they are deactivated. SKUs stay unique, variant price overrides stay optional (P-003), and images are ordered with exactly one primary. | Proposed default |
+| A-003 | Categories and occasions are editable; rows referenced by products are deactivated rather than deleted.                                                                                               | Proposed default |
+| A-004 | Branch settings (hours, capacity, hold/expiry, discount ceiling, online hold) are edited by OWNER and readable by MANAGER. Creating branches is OWNER-only.                                           | Proposed default |
+| A-005 | Loyalty rules are append-only and effective-dated: an edit inserts a new rule with a future effective date; historical rules are never updated. OWNER only.                                           | Proposed default |
+| A-006 | User roles are managed by OWNER: assign or remove `user_roles` per user and branch, and refuse to remove the last OWNER. Accounts are created through Better Auth; admins only assign roles.          | Proposed default |
+| A-007 | The customer directory is read-only for OWNER/MANAGER: profile, contact and reservation/sale counts. Measurements follow M-002.                                                                       | Proposed default |
+| A-008 | Reports are read-only aggregates for OWNER/MANAGER over a date range: sales by branch/channel/day, top products, outstanding sale balances and reservation counts. No exports in MVP.                 | Proposed default |
+| A-009 | Administrative mutations are written to an append-only `audit_logs` table (actor, action, entity type/id, before/after JSON, timestamp) in the same transaction.                                      | Proposed default |
+| A-010 | Image uploads accept JPEG/PNG/WebP up to 5 MB, validated server-side by MIME type and size, stored through the media package (local driver in development, Cloudinary in production).                 | Proposed default |
+
 ## Open questions requiring decisions before relevant implementation
 
 ### Product and inventory
