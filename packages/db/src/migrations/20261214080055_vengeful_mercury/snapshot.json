@@ -1,0 +1,3485 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "e435d40c-1108-454c-a53e-3ce48c181fd6",
+	"prevIds": ["67dd2a3e-fe2f-4887-9df2-ea8b19f127a5"],
+	"footprints": [
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "user_role"],
+			"writes": [
+				"s|enum|public.user_role",
+				"n|enum|public.user_role",
+				"e|enum|public.user_role",
+				"n|type|public.user_role"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "stock_movement_type"],
+			"writes": [
+				"s|enum|public.stock_movement_type",
+				"n|enum|public.stock_movement_type",
+				"e|enum|public.stock_movement_type",
+				"n|type|public.stock_movement_type"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_enum",
+			"statementTarget": ["enum", "public", "stock_transfer_status"],
+			"writes": [
+				"s|enum|public.stock_transfer_status",
+				"n|enum|public.stock_transfer_status",
+				"e|enum|public.stock_transfer_status",
+				"n|type|public.stock_transfer_status"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "branches"],
+			"writes": [
+				"s|tbl|public.branches",
+				"n|tbl|public.branches",
+				"e|tbl|public.branches",
+				"n|rel|public.branches",
+				"n|type|public.branches",
+				"n|rel|public.branches_pkey"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "user_roles"],
+			"writes": [
+				"s|tbl|public.user_roles",
+				"n|tbl|public.user_roles",
+				"e|tbl|public.user_roles",
+				"n|rel|public.user_roles",
+				"n|type|public.user_roles",
+				"n|rel|public.user_roles_pkey",
+				"n|rel|public.user_roles_user_role_branch_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.user_role"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "categories"],
+			"writes": [
+				"s|tbl|public.categories",
+				"n|tbl|public.categories",
+				"e|tbl|public.categories",
+				"n|rel|public.categories",
+				"n|type|public.categories",
+				"n|rel|public.categories_pkey",
+				"n|rel|public.categories_slug_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "occasions"],
+			"writes": [
+				"s|tbl|public.occasions",
+				"n|tbl|public.occasions",
+				"e|tbl|public.occasions",
+				"n|rel|public.occasions",
+				"n|type|public.occasions",
+				"n|rel|public.occasions_pkey",
+				"n|rel|public.occasions_slug_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "product_images"],
+			"writes": [
+				"s|tbl|public.product_images",
+				"n|tbl|public.product_images",
+				"e|tbl|public.product_images",
+				"n|rel|public.product_images",
+				"n|type|public.product_images",
+				"n|rel|public.product_images_pkey",
+				"n|rel|public.product_images_public_id_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "product_occasions"],
+			"writes": [
+				"s|tbl|public.product_occasions",
+				"n|tbl|public.product_occasions",
+				"e|tbl|public.product_occasions",
+				"n|rel|public.product_occasions",
+				"n|type|public.product_occasions",
+				"n|rel|public.product_occasions_pkey"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "product_variants"],
+			"writes": [
+				"s|tbl|public.product_variants",
+				"n|tbl|public.product_variants",
+				"e|tbl|public.product_variants",
+				"n|rel|public.product_variants",
+				"n|type|public.product_variants",
+				"n|rel|public.product_variants_pkey",
+				"n|rel|public.product_variants_sku_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "products"],
+			"writes": [
+				"s|tbl|public.products",
+				"n|tbl|public.products",
+				"e|tbl|public.products",
+				"n|rel|public.products",
+				"n|type|public.products",
+				"n|rel|public.products_pkey",
+				"n|rel|public.products_style_number_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "inventory"],
+			"writes": [
+				"s|tbl|public.inventory",
+				"n|tbl|public.inventory",
+				"e|tbl|public.inventory",
+				"n|rel|public.inventory",
+				"n|type|public.inventory",
+				"n|rel|public.inventory_pkey",
+				"n|rel|public.inventory_variant_branch_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "stock_movements"],
+			"writes": [
+				"s|tbl|public.stock_movements",
+				"n|tbl|public.stock_movements",
+				"e|tbl|public.stock_movements",
+				"n|rel|public.stock_movements",
+				"n|type|public.stock_movements",
+				"n|rel|public.stock_movements_pkey"
+			],
+			"reads": ["n|sch|public", "n|enum|public.stock_movement_type"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "stock_transfer_items"],
+			"writes": [
+				"s|tbl|public.stock_transfer_items",
+				"n|tbl|public.stock_transfer_items",
+				"e|tbl|public.stock_transfer_items",
+				"n|rel|public.stock_transfer_items",
+				"n|type|public.stock_transfer_items",
+				"n|rel|public.stock_transfer_items_pkey",
+				"n|rel|public.stock_transfer_items_transfer_variant_key"
+			],
+			"reads": ["n|sch|public"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "stock_transfers"],
+			"writes": [
+				"s|tbl|public.stock_transfers",
+				"n|tbl|public.stock_transfers",
+				"e|tbl|public.stock_transfers",
+				"n|rel|public.stock_transfers",
+				"n|type|public.stock_transfers",
+				"n|rel|public.stock_transfers_pkey",
+				"n|rel|public.stock_transfers_reference_key"
+			],
+			"reads": ["n|sch|public", "n|enum|public.stock_transfer_status"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"user_roles",
+				"user_roles_branch_idx"
+			],
+			"writes": [
+				"s|idx|public.user_roles_branch_idx",
+				"n|idx|public.user_roles_branch_idx",
+				"e|idx|public.user_roles_branch_idx",
+				"n|rel|public.user_roles_branch_idx"
+			],
+			"reads": [
+				"n|tbl|public.user_roles",
+				"n|sch|public",
+				"n|col|public.user_roles.branch_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"categories",
+				"categories_parent_idx"
+			],
+			"writes": [
+				"s|idx|public.categories_parent_idx",
+				"n|idx|public.categories_parent_idx",
+				"e|idx|public.categories_parent_idx",
+				"n|rel|public.categories_parent_idx"
+			],
+			"reads": [
+				"n|tbl|public.categories",
+				"n|sch|public",
+				"n|col|public.categories.parent_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"product_images",
+				"product_images_product_sort_idx"
+			],
+			"writes": [
+				"s|idx|public.product_images_product_sort_idx",
+				"n|idx|public.product_images_product_sort_idx",
+				"e|idx|public.product_images_product_sort_idx",
+				"n|rel|public.product_images_product_sort_idx"
+			],
+			"reads": [
+				"n|tbl|public.product_images",
+				"n|sch|public",
+				"n|col|public.product_images.product_id",
+				"n|col|public.product_images.sort_order"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"product_images",
+				"product_images_primary_per_product_idx"
+			],
+			"writes": [
+				"s|idx|public.product_images_primary_per_product_idx",
+				"n|idx|public.product_images_primary_per_product_idx",
+				"e|idx|public.product_images_primary_per_product_idx",
+				"n|rel|public.product_images_primary_per_product_idx"
+			],
+			"reads": [
+				"n|tbl|public.product_images",
+				"n|sch|public",
+				"n|col|public.product_images.product_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"product_occasions",
+				"product_occasions_occasion_idx"
+			],
+			"writes": [
+				"s|idx|public.product_occasions_occasion_idx",
+				"n|idx|public.product_occasions_occasion_idx",
+				"e|idx|public.product_occasions_occasion_idx",
+				"n|rel|public.product_occasions_occasion_idx"
+			],
+			"reads": [
+				"n|tbl|public.product_occasions",
+				"n|sch|public",
+				"n|col|public.product_occasions.occasion_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"product_variants",
+				"product_variants_product_idx"
+			],
+			"writes": [
+				"s|idx|public.product_variants_product_idx",
+				"n|idx|public.product_variants_product_idx",
+				"e|idx|public.product_variants_product_idx",
+				"n|rel|public.product_variants_product_idx"
+			],
+			"reads": [
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.product_variants.product_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"products",
+				"products_category_idx"
+			],
+			"writes": [
+				"s|idx|public.products_category_idx",
+				"n|idx|public.products_category_idx",
+				"e|idx|public.products_category_idx",
+				"n|rel|public.products_category_idx"
+			],
+			"reads": [
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.products.category_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": ["index", "public", "products", "products_active_idx"],
+			"writes": [
+				"s|idx|public.products_active_idx",
+				"n|idx|public.products_active_idx",
+				"e|idx|public.products_active_idx",
+				"n|rel|public.products_active_idx"
+			],
+			"reads": [
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.products.active"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"inventory",
+				"inventory_branch_idx"
+			],
+			"writes": [
+				"s|idx|public.inventory_branch_idx",
+				"n|idx|public.inventory_branch_idx",
+				"e|idx|public.inventory_branch_idx",
+				"n|rel|public.inventory_branch_idx"
+			],
+			"reads": [
+				"n|tbl|public.inventory",
+				"n|sch|public",
+				"n|col|public.inventory.branch_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_movements",
+				"stock_movements_variant_branch_created_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_movements_variant_branch_created_idx",
+				"n|idx|public.stock_movements_variant_branch_created_idx",
+				"e|idx|public.stock_movements_variant_branch_created_idx",
+				"n|rel|public.stock_movements_variant_branch_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|col|public.stock_movements.variant_id",
+				"n|col|public.stock_movements.branch_id",
+				"n|col|public.stock_movements.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_movements",
+				"stock_movements_created_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_movements_created_idx",
+				"n|idx|public.stock_movements_created_idx",
+				"e|idx|public.stock_movements_created_idx",
+				"n|rel|public.stock_movements_created_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|col|public.stock_movements.created_at"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_movements",
+				"stock_movements_reference_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_movements_reference_idx",
+				"n|idx|public.stock_movements_reference_idx",
+				"e|idx|public.stock_movements_reference_idx",
+				"n|rel|public.stock_movements_reference_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|col|public.stock_movements.reference_type",
+				"n|col|public.stock_movements.reference_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_transfer_items",
+				"stock_transfer_items_variant_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_transfer_items_variant_idx",
+				"n|idx|public.stock_transfer_items_variant_idx",
+				"e|idx|public.stock_transfer_items_variant_idx",
+				"n|rel|public.stock_transfer_items_variant_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_items",
+				"n|sch|public",
+				"n|col|public.stock_transfer_items.variant_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_transfers",
+				"stock_transfers_status_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_transfers_status_idx",
+				"n|idx|public.stock_transfers_status_idx",
+				"e|idx|public.stock_transfers_status_idx",
+				"n|rel|public.stock_transfers_status_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|col|public.stock_transfers.status"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_transfers",
+				"stock_transfers_from_branch_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_transfers_from_branch_idx",
+				"n|idx|public.stock_transfers_from_branch_idx",
+				"e|idx|public.stock_transfers_from_branch_idx",
+				"n|rel|public.stock_transfers_from_branch_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|col|public.stock_transfers.from_branch_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"stock_transfers",
+				"stock_transfers_to_branch_idx"
+			],
+			"writes": [
+				"s|idx|public.stock_transfers_to_branch_idx",
+				"n|idx|public.stock_transfers_to_branch_idx",
+				"e|idx|public.stock_transfers_to_branch_idx",
+				"n|rel|public.stock_transfers_to_branch_idx"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|col|public.stock_transfers.to_branch_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "user_roles"],
+			"writes": [
+				"s|fk|public.user_roles.user_roles_user_id_user_id_fkey",
+				"n|fk|public.user_roles.user_roles_user_id_user_id_fkey",
+				"e|fk|public.user_roles.user_roles_user_id_user_id_fkey",
+				"n|con|public.user_roles.user_roles_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.user_roles",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.user_roles.user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "user_roles"],
+			"writes": [
+				"s|fk|public.user_roles.user_roles_branch_id_branches_id_fkey",
+				"n|fk|public.user_roles.user_roles_branch_id_branches_id_fkey",
+				"e|fk|public.user_roles.user_roles_branch_id_branches_id_fkey",
+				"n|con|public.user_roles.user_roles_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.user_roles",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.user_roles.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "categories"],
+			"writes": [
+				"s|fk|public.categories.categories_parent_id_categories_id_fkey",
+				"n|fk|public.categories.categories_parent_id_categories_id_fkey",
+				"e|fk|public.categories.categories_parent_id_categories_id_fkey",
+				"n|con|public.categories.categories_parent_id_categories_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.categories",
+				"n|sch|public",
+				"n|tbl|public.categories",
+				"n|sch|public",
+				"n|col|public.categories.parent_id",
+				"n|col|public.categories.id",
+				"e|uniqueness|public.categories.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "product_images"],
+			"writes": [
+				"s|fk|public.product_images.product_images_product_id_products_id_fkey",
+				"n|fk|public.product_images.product_images_product_id_products_id_fkey",
+				"e|fk|public.product_images.product_images_product_id_products_id_fkey",
+				"n|con|public.product_images.product_images_product_id_products_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.product_images",
+				"n|sch|public",
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.product_images.product_id",
+				"n|col|public.products.id",
+				"e|uniqueness|public.products.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "product_occasions"],
+			"writes": [
+				"s|fk|public.product_occasions.product_occasions_product_id_products_id_fkey",
+				"n|fk|public.product_occasions.product_occasions_product_id_products_id_fkey",
+				"e|fk|public.product_occasions.product_occasions_product_id_products_id_fkey",
+				"n|con|public.product_occasions.product_occasions_product_id_products_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.product_occasions",
+				"n|sch|public",
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.product_occasions.product_id",
+				"n|col|public.products.id",
+				"e|uniqueness|public.products.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "product_occasions"],
+			"writes": [
+				"s|fk|public.product_occasions.product_occasions_occasion_id_occasions_id_fkey",
+				"n|fk|public.product_occasions.product_occasions_occasion_id_occasions_id_fkey",
+				"e|fk|public.product_occasions.product_occasions_occasion_id_occasions_id_fkey",
+				"n|con|public.product_occasions.product_occasions_occasion_id_occasions_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.product_occasions",
+				"n|sch|public",
+				"n|tbl|public.occasions",
+				"n|sch|public",
+				"n|col|public.product_occasions.occasion_id",
+				"n|col|public.occasions.id",
+				"e|uniqueness|public.occasions.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "product_variants"],
+			"writes": [
+				"s|fk|public.product_variants.product_variants_product_id_products_id_fkey",
+				"n|fk|public.product_variants.product_variants_product_id_products_id_fkey",
+				"e|fk|public.product_variants.product_variants_product_id_products_id_fkey",
+				"n|con|public.product_variants.product_variants_product_id_products_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|col|public.product_variants.product_id",
+				"n|col|public.products.id",
+				"e|uniqueness|public.products.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "products"],
+			"writes": [
+				"s|fk|public.products.products_category_id_categories_id_fkey",
+				"n|fk|public.products.products_category_id_categories_id_fkey",
+				"e|fk|public.products.products_category_id_categories_id_fkey",
+				"n|con|public.products.products_category_id_categories_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.products",
+				"n|sch|public",
+				"n|tbl|public.categories",
+				"n|sch|public",
+				"n|col|public.products.category_id",
+				"n|col|public.categories.id",
+				"e|uniqueness|public.categories.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "inventory"],
+			"writes": [
+				"s|fk|public.inventory.inventory_variant_id_product_variants_id_fkey",
+				"n|fk|public.inventory.inventory_variant_id_product_variants_id_fkey",
+				"e|fk|public.inventory.inventory_variant_id_product_variants_id_fkey",
+				"n|con|public.inventory.inventory_variant_id_product_variants_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.inventory",
+				"n|sch|public",
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.inventory.variant_id",
+				"n|col|public.product_variants.id",
+				"e|uniqueness|public.product_variants.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "inventory"],
+			"writes": [
+				"s|fk|public.inventory.inventory_branch_id_branches_id_fkey",
+				"n|fk|public.inventory.inventory_branch_id_branches_id_fkey",
+				"e|fk|public.inventory.inventory_branch_id_branches_id_fkey",
+				"n|con|public.inventory.inventory_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.inventory",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.inventory.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_movements"],
+			"writes": [
+				"s|fk|public.stock_movements.stock_movements_variant_id_product_variants_id_fkey",
+				"n|fk|public.stock_movements.stock_movements_variant_id_product_variants_id_fkey",
+				"e|fk|public.stock_movements.stock_movements_variant_id_product_variants_id_fkey",
+				"n|con|public.stock_movements.stock_movements_variant_id_product_variants_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.stock_movements.variant_id",
+				"n|col|public.product_variants.id",
+				"e|uniqueness|public.product_variants.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_movements"],
+			"writes": [
+				"s|fk|public.stock_movements.stock_movements_branch_id_branches_id_fkey",
+				"n|fk|public.stock_movements.stock_movements_branch_id_branches_id_fkey",
+				"e|fk|public.stock_movements.stock_movements_branch_id_branches_id_fkey",
+				"n|con|public.stock_movements.stock_movements_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.stock_movements.branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_movements"],
+			"writes": [
+				"s|fk|public.stock_movements.stock_movements_actor_user_id_user_id_fkey",
+				"n|fk|public.stock_movements.stock_movements_actor_user_id_user_id_fkey",
+				"e|fk|public.stock_movements.stock_movements_actor_user_id_user_id_fkey",
+				"n|con|public.stock_movements.stock_movements_actor_user_id_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_movements",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.stock_movements.actor_user_id",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfer_items"],
+			"writes": [
+				"s|fk|public.stock_transfer_items.stock_transfer_items_transfer_id_stock_transfers_id_fkey",
+				"n|fk|public.stock_transfer_items.stock_transfer_items_transfer_id_stock_transfers_id_fkey",
+				"e|fk|public.stock_transfer_items.stock_transfer_items_transfer_id_stock_transfers_id_fkey",
+				"n|con|public.stock_transfer_items.stock_transfer_items_transfer_id_stock_transfers_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_items",
+				"n|sch|public",
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|col|public.stock_transfer_items.transfer_id",
+				"n|col|public.stock_transfers.id",
+				"e|uniqueness|public.stock_transfers.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfer_items"],
+			"writes": [
+				"s|fk|public.stock_transfer_items.stock_transfer_items_variant_id_product_variants_id_fkey",
+				"n|fk|public.stock_transfer_items.stock_transfer_items_variant_id_product_variants_id_fkey",
+				"e|fk|public.stock_transfer_items.stock_transfer_items_variant_id_product_variants_id_fkey",
+				"n|con|public.stock_transfer_items.stock_transfer_items_variant_id_product_variants_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfer_items",
+				"n|sch|public",
+				"n|tbl|public.product_variants",
+				"n|sch|public",
+				"n|col|public.stock_transfer_items.variant_id",
+				"n|col|public.product_variants.id",
+				"e|uniqueness|public.product_variants.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfers"],
+			"writes": [
+				"s|fk|public.stock_transfers.stock_transfers_from_branch_id_branches_id_fkey",
+				"n|fk|public.stock_transfers.stock_transfers_from_branch_id_branches_id_fkey",
+				"e|fk|public.stock_transfers.stock_transfers_from_branch_id_branches_id_fkey",
+				"n|con|public.stock_transfers.stock_transfers_from_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.stock_transfers.from_branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfers"],
+			"writes": [
+				"s|fk|public.stock_transfers.stock_transfers_to_branch_id_branches_id_fkey",
+				"n|fk|public.stock_transfers.stock_transfers_to_branch_id_branches_id_fkey",
+				"e|fk|public.stock_transfers.stock_transfers_to_branch_id_branches_id_fkey",
+				"n|con|public.stock_transfers.stock_transfers_to_branch_id_branches_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|tbl|public.branches",
+				"n|sch|public",
+				"n|col|public.stock_transfers.to_branch_id",
+				"n|col|public.branches.id",
+				"e|uniqueness|public.branches.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "public", "stock_transfers"],
+			"writes": [
+				"s|fk|public.stock_transfers.stock_transfers_requested_by_user_id_fkey",
+				"n|fk|public.stock_transfers.stock_transfers_requested_by_user_id_fkey",
+				"e|fk|public.stock_transfers.stock_transfers_requested_by_user_id_fkey",
+				"n|con|public.stock_transfers.stock_transfers_requested_by_user_id_fkey"
+			],
+			"reads": [
+				"n|tbl|public.stock_transfers",
+				"n|sch|public",
+				"n|tbl|public.user",
+				"n|sch|public",
+				"n|col|public.stock_transfers.requested_by",
+				"n|col|public.user.id",
+				"e|uniqueness|public.user.id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "branches",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "user_roles",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "categories",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "occasions",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "product_images",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "product_occasions",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "product_variants",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "products",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "inventory",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_movements",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_transfer_items",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_transfers",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "user_role",
+				"values": ["OWNER", "MANAGER", "SALES", "INVENTORY"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_movement_type",
+				"values": [
+					"RECEIPT",
+					"SALE",
+					"TRANSFER_OUT",
+					"TRANSFER_IN",
+					"ADJUSTMENT"
+				],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"name": "stock_transfer_status",
+				"values": ["PENDING", "DISPATCHED", "RECEIVED", "CANCELLED"],
+				"entityType": "enums"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "address",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "phone",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "active",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "true",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "role",
+				"type": "user_role",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "slug",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "description",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "parent_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "slug",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "description",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "public_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "secure_url",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "alt_text",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "sort_order",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "is_primary",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "false",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "product_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "occasion_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "sku",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "size",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "colour",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "price_override_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "cost_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "active",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "true",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "style_number",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "description",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "category_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "base_price_minor",
+				"type": "bigint",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "active",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "true",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "variant_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "quantity_on_hand",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "quantity_reserved",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "reorder_level",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "0",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "variant_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "quantity_delta",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "movement_type",
+				"type": "stock_movement_type",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "reason_code",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "reference_type",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "reference_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "actor_user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "note",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "transfer_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "variant_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "quantity",
+				"type": "integer",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "gen_random_uuid()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "reference",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "from_branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "to_branch_id",
+				"type": "uuid",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "status",
+				"type": "stock_transfer_status",
+				"typeSchema": "public",
+				"notNull": true,
+				"dimensions": 0,
+				"default": "'PENDING'",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "requested_by",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "dispatched_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "received_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "cancelled_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "created_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "updated_at",
+				"type": "timestamp with time zone",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "now()",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_branch_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "categories_parent_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "parent_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_images_product_sort_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "product_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "sort_order",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_images_primary_per_product_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "product_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": true,
+				"where": "\"is_primary\"",
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "product_occasions_occasion_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "occasion_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_product_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "product_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_category_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "category_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_active_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "active",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_branch_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_variant_branch_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "variant_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_created_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "created_at",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_reference_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "reference_type",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					},
+					{
+						"value": "reference_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_variant_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "variant_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_status_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "status",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_from_branch_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "from_branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_to_branch_idx",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "to_branch_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "categories_parent_id_categories_id_fkey",
+				"nameExplicit": true,
+				"columns": ["parent_id"],
+				"schemaTo": "public",
+				"tableTo": "categories",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_images_product_id_products_id_fkey",
+				"nameExplicit": false,
+				"columns": ["product_id"],
+				"schemaTo": "public",
+				"tableTo": "products",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "product_occasions_product_id_products_id_fkey",
+				"nameExplicit": false,
+				"columns": ["product_id"],
+				"schemaTo": "public",
+				"tableTo": "products",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "product_occasions_occasion_id_occasions_id_fkey",
+				"nameExplicit": false,
+				"columns": ["occasion_id"],
+				"schemaTo": "public",
+				"tableTo": "occasions",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_product_id_products_id_fkey",
+				"nameExplicit": false,
+				"columns": ["product_id"],
+				"schemaTo": "public",
+				"tableTo": "products",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_category_id_categories_id_fkey",
+				"nameExplicit": false,
+				"columns": ["category_id"],
+				"schemaTo": "public",
+				"tableTo": "categories",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_variant_id_product_variants_id_fkey",
+				"nameExplicit": false,
+				"columns": ["variant_id"],
+				"schemaTo": "public",
+				"tableTo": "product_variants",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_variant_id_product_variants_id_fkey",
+				"nameExplicit": false,
+				"columns": ["variant_id"],
+				"schemaTo": "public",
+				"tableTo": "product_variants",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_actor_user_id_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["actor_user_id"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_transfer_id_stock_transfers_id_fkey",
+				"nameExplicit": false,
+				"columns": ["transfer_id"],
+				"schemaTo": "public",
+				"tableTo": "stock_transfers",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "CASCADE",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_variant_id_product_variants_id_fkey",
+				"nameExplicit": false,
+				"columns": ["variant_id"],
+				"schemaTo": "public",
+				"tableTo": "product_variants",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_from_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["from_branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_to_branch_id_branches_id_fkey",
+				"nameExplicit": false,
+				"columns": ["to_branch_id"],
+				"schemaTo": "public",
+				"tableTo": "branches",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "RESTRICT",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_requested_by_user_id_fkey",
+				"nameExplicit": false,
+				"columns": ["requested_by"],
+				"schemaTo": "public",
+				"tableTo": "user",
+				"columnsTo": ["id"],
+				"onUpdate": "NO ACTION",
+				"onDelete": "SET NULL",
+				"entityType": "fks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_occasions",
+				"name": "product_occasions_pkey",
+				"columns": ["product_id", "occasion_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "branches",
+				"name": "branches_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "categories_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "occasions_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_images_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_user_role_branch_key",
+				"nameExplicit": true,
+				"columns": ["user_id", "role", "branch_id"],
+				"nullsNotDistinct": true,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_variant_branch_key",
+				"nameExplicit": true,
+				"columns": ["variant_id", "branch_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_transfer_variant_key",
+				"nameExplicit": true,
+				"columns": ["transfer_id", "variant_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "categories",
+				"name": "categories_slug_key",
+				"nameExplicit": false,
+				"columns": ["slug"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "occasions",
+				"name": "occasions_slug_key",
+				"nameExplicit": false,
+				"columns": ["slug"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_images",
+				"name": "product_images_public_id_key",
+				"nameExplicit": false,
+				"columns": ["public_id"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_sku_key",
+				"nameExplicit": false,
+				"columns": ["sku"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_style_number_key",
+				"nameExplicit": false,
+				"columns": ["style_number"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_reference_key",
+				"nameExplicit": false,
+				"columns": ["reference"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "user_roles",
+				"name": "user_roles_branch_scope_check",
+				"value": "\"role\" = 'OWNER' OR \"branch_id\" IS NOT NULL",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_price_override_minor_check",
+				"value": "\"price_override_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "product_variants",
+				"name": "product_variants_cost_minor_check",
+				"value": "\"cost_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "products",
+				"name": "products_base_price_minor_check",
+				"value": "\"base_price_minor\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_quantity_on_hand_check",
+				"value": "\"quantity_on_hand\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_quantity_reserved_check",
+				"value": "\"quantity_reserved\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_reorder_level_check",
+				"value": "\"reorder_level\" >= 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "inventory",
+				"name": "inventory_reserved_lte_on_hand_check",
+				"value": "\"quantity_reserved\" <= \"quantity_on_hand\"",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_movements",
+				"name": "stock_movements_quantity_delta_nonzero_check",
+				"value": "\"quantity_delta\" <> 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfer_items",
+				"name": "stock_transfer_items_quantity_positive_check",
+				"value": "\"quantity\" > 0",
+				"entityType": "checks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "stock_transfers",
+				"name": "stock_transfers_distinct_branches_check",
+				"value": "\"from_branch_id\" <> \"to_branch_id\"",
+				"entityType": "checks"
+			}
+		}
+	]
+}

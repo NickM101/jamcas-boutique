@@ -1,5 +1,5 @@
 import { type SQLWrapper, sql } from "drizzle-orm";
-import { check, integer, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, integer, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Reusable column/constraint builders for business tables.
@@ -7,8 +7,7 @@ import { check, integer, timestamp, uuid } from "drizzle-orm/pg-core";
  * Rules:
  * - Every invariant stated in the docs must be enforced by the database
  *   (unique, foreign key, check, not null) in the same migration as the table.
- * - Money is not defined here yet: representation (numeric(12,2) vs integer
- *   minor units) is an open decision. Never use floating point.
+ * - Money is stored as integer minor units (P-001). Never use floating point.
  */
 
 /** UUID primary key for business entities. */
@@ -27,6 +26,16 @@ export const timestamps = () => ({
 
 /** Count column (stock, quantities). Pair with `nonNegativeCheck`. */
 export const quantity = (name: string) => integer(name).notNull().default(0);
+
+/**
+ * Money column stored as integer minor units (e.g. KES cents).
+ * Pair with `nonNegativeCheck` in the table's constraint list.
+ */
+export const money = (name: string) =>
+	bigint(name, { mode: "number" }).notNull();
+
+/** Optional money column (price overrides, costs). Pair with `nonNegativeCheck`. */
+export const moneyNullable = (name: string) => bigint(name, { mode: "number" });
 
 /** Table-level check that a numeric column is never negative. */
 export const nonNegativeCheck = (name: string, column: SQLWrapper) =>
