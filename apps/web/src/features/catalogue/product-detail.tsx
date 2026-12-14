@@ -11,9 +11,8 @@ import { ProductImage } from "@/components/store/product-image";
 import { SizeGuide } from "@/features/catalogue/size-guide";
 import { VariantBranchSelector } from "@/features/catalogue/variant-branch-selector";
 import {
+	pickVariantForSelection,
 	primaryImage,
-	uniqueColours,
-	uniqueSizes,
 	variantPriceMinor,
 } from "@/lib/catalogue";
 import { formatKes } from "@/lib/money";
@@ -57,8 +56,7 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 		),
 	);
 
-	const [size, setSize] = useState<string>();
-	const [colour, setColour] = useState<string>();
+	const [selectedVariantId, setSelectedVariantId] = useState<string>();
 	const [imageIndex, setImageIndex] = useState(0);
 
 	if (productQuery.isPending) {
@@ -99,14 +97,11 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 
 	const product = productQuery.data;
 	const activeVariants = product.variants.filter((variant) => variant.active);
-	const sizes = uniqueSizes(activeVariants);
-	const colours = uniqueColours(activeVariants);
-	const selectedSize = size ?? sizes[0];
-	const selectedColour = colour ?? colours[0];
-	const selectedVariant = activeVariants.find(
-		(variant) =>
-			variant.size === selectedSize && variant.colour === selectedColour,
-	);
+	const selectedVariant =
+		activeVariants.find((variant) => variant.id === selectedVariantId) ??
+		activeVariants[0];
+	const selectedSize = selectedVariant?.size ?? undefined;
+	const selectedColour = selectedVariant?.colour ?? undefined;
 	const price = variantPriceMinor(product.basePriceMinor, selectedVariant);
 	const availability = selectedVariant?.availability;
 	const isCheckingAvailability = productQuery.isPlaceholderData;
@@ -114,6 +109,22 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 		!isCheckingAvailability &&
 		Boolean(availability && availability.available > 0);
 	const mainImage = product.images[imageIndex] ?? primaryImage(product.images);
+
+	function selectSize(nextSize: string) {
+		const next = pickVariantForSelection(activeVariants, selectedVariant, {
+			type: "size",
+			value: nextSize,
+		});
+		if (next) setSelectedVariantId(next.id);
+	}
+
+	function selectColour(nextColour: string) {
+		const next = pickVariantForSelection(activeVariants, selectedVariant, {
+			type: "colour",
+			value: nextColour,
+		});
+		if (next) setSelectedVariantId(next.id);
+	}
 
 	return (
 		<div className="space-y-8">
@@ -156,7 +167,9 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 						<h1 className="text-2xl font-semibold sm:text-3xl">
 							{product.name}
 						</h1>
-						<p className="text-lg font-medium">{formatKes(price)}</p>
+						<p data-testid="product-price" className="text-lg font-medium">
+							{formatKes(price)}
+						</p>
 					</div>
 
 					{product.description && (
@@ -171,9 +184,9 @@ export function ProductDetail({ styleNumber }: { styleNumber: string }) {
 						branchId={selectedBranchId}
 						onBranchChange={setBranchId}
 						size={selectedSize}
-						onSizeChange={setSize}
+						onSizeChange={selectSize}
 						colour={selectedColour}
-						onColourChange={setColour}
+						onColourChange={selectColour}
 						isCheckingAvailability={isCheckingAvailability}
 					/>
 

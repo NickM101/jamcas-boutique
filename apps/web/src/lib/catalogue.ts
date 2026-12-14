@@ -37,6 +37,39 @@ export function variantPriceMinor(
 	return variant?.priceOverrideMinor ?? basePriceMinor;
 }
 
+type SelectableVariant = {
+	size: string | null;
+	colour: string | null;
+};
+
+/**
+ * Resolve a size or colour change to an existing variant.
+ *
+ * Keeps the other attribute when the combination exists; otherwise falls back
+ * to the first variant with the requested attribute. Without this, choosing a
+ * size that does not exist in the selected colour leaves no valid variant and
+ * the UI silently shows the base price.
+ */
+export function pickVariantForSelection<T extends SelectableVariant>(
+	variants: T[],
+	current: T | undefined,
+	change: { type: "size" | "colour"; value: string },
+): T | undefined {
+	const other = change.type === "size" ? current?.colour : current?.size;
+	const exact = variants.find(
+		(variant) =>
+			variant[change.type] === change.value &&
+			(other === undefined ||
+				variant[change.type === "size" ? "colour" : "size"] === other),
+	);
+
+	return (
+		exact ??
+		variants.find((variant) => variant[change.type] === change.value) ??
+		current
+	);
+}
+
 export function uniqueSizes(
 	variants: { size: string | null; active: boolean }[],
 ): string[] {

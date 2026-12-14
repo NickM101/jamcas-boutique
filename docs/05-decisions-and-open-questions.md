@@ -32,22 +32,29 @@
 | D-026 | Guardrails: CI (lint/typecheck/test/db-check/build), lefthook pre-commit (Biome, typecheck, gitleaks), PR template, Dependabot, default-secure tRPC procedures | In place                                                 |
 | D-027 | Trunk-based branching on `master` with short-lived feature worktrees                                                                                           | Confirmed                                                |
 
-## Proposed decisions (pending owner confirmation)
+## Recorded slice decisions
 
-These defaults unblock the catalogue + inventory slice. They are recorded so dependent
-work can proceed; confirm or reverse each one before the affected migration ships.
+Confirmed by the owner on 2026-12-14. They govern the catalogue + inventory and
+reservations slices.
 
-| ID    | Decision                                                                                                                                                                                                                                      | Status   |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| P-001 | Money is stored as integer minor units (KES cents) in Postgres and formatted only at the UI edge. No floating-point arithmetic.                                                                                                               | Proposed |
-| P-002 | MVP inventory is quantity-tracked per variant + branch (`inventory.quantity_on_hand`, `quantity_reserved`). Serialized garment tracking is deferred. `quantity_reserved` is a projection updated only inside allocation/release transactions. | Proposed |
-| P-003 | Products carry a base price; variants may override it and may carry an optional cost. Style number stays on the product, SKU on the variant.                                                                                                  | Proposed |
-| P-004 | No supplier or purchase-order management in MVP. Stock enters through audited `stock_movements` of type `RECEIPT` with an external reference.                                                                                                 | Proposed |
-| P-005 | Returns, exchanges and refunds are deferred until the return rules are defined; no return tables in this slice.                                                                                                                               | Proposed |
-| P-006 | Damaged, missing and display stock are represented as audited `ADJUSTMENT` movements with a reason code; display holds use reserved quantity.                                                                                                 | Proposed |
-| P-007 | MVP authorization uses Better Auth users plus `user_roles` (role enum `OWNER`/`MANAGER`/`SALES`/`INVENTORY`, optional branch scope; `NULL` branch scope means all branches). No fine-grained permissions table yet.                           | Proposed |
-| P-008 | Stock transfers use single receipt in MVP (no partial receiving). Destination stock increases only when receipt is confirmed.                                                                                                                 | Proposed |
-| P-009 | Test stack: `bun test` for packages, Vitest + Testing Library for React components, Playwright for end-to-end flows.                                                                                                                          | Proposed |
+| ID    | Decision                                                                                                                                                                                                                                      | Status    |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| P-001 | Money is stored as integer minor units (KES cents) in Postgres and formatted only at the UI edge. No floating-point arithmetic.                                                                                                               | Confirmed |
+| P-002 | MVP inventory is quantity-tracked per variant + branch (`inventory.quantity_on_hand`, `quantity_reserved`). Serialized garment tracking is deferred. `quantity_reserved` is a projection updated only inside allocation/release transactions. | Confirmed |
+| P-003 | Products carry a base price; variants may override it and may carry an optional cost. Style number stays on the product, SKU on the variant.                                                                                                  | Confirmed |
+| P-004 | No supplier or purchase-order management in MVP. Stock enters through audited `stock_movements` of type `RECEIPT` with an external reference.                                                                                                 | Confirmed |
+| P-005 | Returns, exchanges and refunds are deferred until the return rules are defined; no return tables in this slice.                                                                                                                               | Confirmed |
+| P-006 | Damaged, missing and display stock are represented as audited `ADJUSTMENT` movements with a reason code; display holds use reserved quantity.                                                                                                 | Confirmed |
+| P-007 | MVP authorization uses Better Auth users plus `user_roles` (role enum `OWNER`/`MANAGER`/`SALES`/`INVENTORY`, optional branch scope; `NULL` branch scope means all branches). No fine-grained permissions table yet.                           | Confirmed |
+| P-008 | Stock transfers use single receipt in MVP (no partial receiving). Destination stock increases only when receipt is confirmed.                                                                                                                 | Confirmed |
+| P-009 | Test stack: `bun test` for packages, Vitest + Testing Library for React components, Playwright for end-to-end flows.                                                                                                                          | Confirmed |
+
+| R-001 | Appointment capacity is per branch with configurable opening hours and slot length (defaults: Mon-Sat 09:00-18:00, 45-minute slots, capacity 2 concurrent fittings). Capacity is enforced transactionally with a branch advisory lock plus an overlapping-appointment count. | Confirmed |
+| R-002 | OWNER/MANAGER may override reservation status or allocate manually, with a mandatory audit reason in the append-only status history. Customers may only cancel their own reservation. | Confirmed |
+| R-003 | Stock is held from reservation creation until appointment end + 30-minute grace; unconfirmed reservations expire after 24 hours. Both configurable per branch. | Confirmed |
+| R-004 | No take-home hold after fitting. Completing a fitting without a sale releases the allocation; sale conversion arrives with the sales slice. | Confirmed |
+| R-005 | Reservations require a signed-in customer and reference a minimal customer_profiles row; guest/phone reservations are deferred. | Confirmed |
+| R-006 | Reservation lifecycle: CONFIRMED by default (confirmation workflow off), READY -> COMPLETED or NO_SHOW; CANCELLED/EXPIRED release stock exactly once. Expiry is an idempotent service + script with cron wiring later. | Confirmed |
 
 ## Open questions requiring decisions before relevant implementation
 

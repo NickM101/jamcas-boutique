@@ -44,6 +44,16 @@ test("search finds a product by style number", async ({ page }) => {
 	await expect(page.getByRole("link", { name: /Church Hat/ })).toBeVisible();
 });
 
+test("variant price follows the selected size", async ({ page }) => {
+	await page.goto("/products/JB-TP-001");
+
+	const price = page.getByTestId("product-price");
+	await expect(price).toHaveText("KES 3,950");
+
+	await page.getByRole("button", { name: "S", exact: true }).click();
+	await expect(price).toHaveText("KES 3,800");
+});
+
 test("clicking a product opens the detail page with variants", async ({
 	page,
 }) => {
