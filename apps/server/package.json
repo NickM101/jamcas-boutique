@@ -12,21 +12,21 @@
 		"auth:generate": "varlock run -- bun x auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
 	},
 	"dependencies": {
-		"@hono/trpc-server": "^0.4.2",
+		"@hono/trpc-server": "^0.4.4",
 		"@jamcas-boutique/api": "workspace:*",
 		"@jamcas-boutique/auth": "workspace:*",
 		"@jamcas-boutique/db": "workspace:*",
 		"@jamcas-boutique/media": "workspace:*",
 		"@trpc/server": "catalog:",
 		"better-auth": "catalog:",
-		"hono": "^5.0.0",
+		"hono": "^5.0.6",
 		"varlock": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@jamcas-boutique/config": "workspace:*",
 		"@types/bun": "catalog:",
-		"tsdown": "^0.23.7",
+		"tsdown": "^0.23.13",
 		"typescript": "catalog:"
 	}
 }
