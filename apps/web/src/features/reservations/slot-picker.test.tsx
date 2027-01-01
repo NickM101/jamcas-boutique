@@ -81,9 +81,7 @@ describe("SlotPicker", () => {
 	it("explains a closed day", () => {
 		renderPicker(makeAvailability({ closed: true, slots: [] }));
 
-		expect(
-			screen.getByText(/branch is closed on this date/i),
-		).toBeInTheDocument();
+		expect(screen.getByText(/closed on this date/i)).toBeInTheDocument();
 	});
 
 	it("explains when no slots are left", () => {

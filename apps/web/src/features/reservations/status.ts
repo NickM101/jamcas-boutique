@@ -33,3 +33,17 @@ const ACTIVE_STATUSES: readonly ReservationStatus[] = [
 export function isActiveReservation(status: ReservationStatus): boolean {
 	return ACTIVE_STATUSES.includes(status);
 }
+
+/** The customer's active reservation holding this variant, if any. */
+export function findActiveReservationForVariant<
+	T extends {
+		status: ReservationStatus;
+		items: ReadonlyArray<{ variantId: string }>;
+	},
+>(reservations: readonly T[] | undefined, variantId: string): T | undefined {
+	return reservations?.find(
+		(reservation) =>
+			isActiveReservation(reservation.status) &&
+			reservation.items.some((item) => item.variantId === variantId),
+	);
+}

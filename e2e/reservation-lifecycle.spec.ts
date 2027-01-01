@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { ensureLeadBranchStock } from "./sales-db";
 import { reservedQuantity } from "./staff-db";
 
 /**
@@ -71,28 +72,25 @@ function localDateKey(isoInstant: string): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function escapeRegExp(value: string) {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Open JB-DR-001 for the main branch and select a size. */
+/** Open JB-DR-001, select a size and open the fitting drawer. */
 async function openBookingForm(
 	page: Page,
 	size: SeedSize,
 ): Promise<{ minDate: string }> {
+	// Reservations go to the branch with the most stock for the variant, and
+	// the staff half of this spec checks Main, so keep Main ahead.
+	await ensureLeadBranchStock({
+		sku: SKU_BY_SIZE[size],
+		branchName: MAIN_BRANCH,
+	});
+
 	await page.goto(`/products/${STYLE_NUMBER}`);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
 
-	await page
-		.getByRole("combobox", { name: "Branch" })
-		.selectOption({ label: MAIN_BRANCH });
 	await page.getByRole("button", { name: size, exact: true }).click();
 
-	await expect(
-		page
-			.getByText(new RegExp(`\\d+ available at ${escapeRegExp(MAIN_BRANCH)}`))
-			.first(),
-	).toBeVisible();
+	await expect(page.getByText(/\d+ (left )?in stock\./).first()).toBeVisible();
+	await page.getByRole("button", { name: "Reserve for fitting" }).click();
 
 	const minDate = await page.getByLabel("Fitting date").getAttribute("min");
 	expect(minDate, "the fitting date input has a minimum date").toBeTruthy();

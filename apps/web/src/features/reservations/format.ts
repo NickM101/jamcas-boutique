@@ -71,7 +71,7 @@ export function slotKey(value: DateValue): string {
 	return date ? date.toISOString() : String(value);
 }
 
-/** Clamp a typed quantity to at least one and at most the API's availability. */
+/** Clamp a quantity to at least one and at most the API's availability. */
 export function capQuantity(value: number, available: number): number {
 	const whole = Number.isFinite(value) ? Math.trunc(value) : 1;
 	return Math.min(Math.max(whole, 1), Math.max(available, 1));

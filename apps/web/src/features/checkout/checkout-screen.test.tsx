@@ -223,6 +223,51 @@ describe("CheckoutScreen", () => {
 		expect(push).toHaveBeenCalledWith("/checkout/SALE-20261214-ABCD1234");
 	});
 
+	it("shows the product photo and quantity stepper in the summary", async () => {
+		const user = userEvent.setup();
+		useCart.mockReturnValue({
+			...cart,
+			items: [
+				{
+					...cart.items[0],
+					imageUrl: "https://example.com/aurora.jpg",
+					imageAlt: "Emerald maxi dress",
+				},
+			],
+		});
+
+		const { container } = render(<CheckoutScreen />);
+
+		const image = container.querySelector(
+			'img[src="https://example.com/aurora.jpg"]',
+		);
+		expect(image).not.toBeNull();
+		expect(image).toHaveAttribute("alt", "");
+
+		await user.click(
+			screen.getByRole("button", {
+				name: "Increase quantity of Aurora Maxi Dress",
+			}),
+		);
+		expect(cart.updateQuantity).toHaveBeenCalledWith("v1", 3);
+	});
+
+	it("keeps every line reachable in the summary when the bag is long", () => {
+		const items = Array.from({ length: 10 }, (_, index) => ({
+			...cart.items[0],
+			variantId: `v${index + 1}`,
+			productName: `Piece ${index + 1}`,
+			quantity: 1,
+		}));
+		useCart.mockReturnValue({ ...cart, items, itemCount: 10 });
+
+		render(<CheckoutScreen />);
+
+		for (const item of items) {
+			expect(screen.getByText(item.productName)).toBeInTheDocument();
+		}
+	});
+
 	it("shows an empty state when the bag has nothing", () => {
 		useCart.mockReturnValue({
 			...cart,

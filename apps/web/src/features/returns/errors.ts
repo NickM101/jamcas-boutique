@@ -31,7 +31,7 @@ export function getReturnErrorMessage(error: unknown): string {
 		case "UNAUTHORIZED":
 			return "Your session has expired. Sign in again to continue.";
 		case "FORBIDDEN":
-			return "Your account does not have the required role at this branch.";
+			return "You do not have permission to do that.";
 		case "NOT_FOUND":
 			return "This return could not be found. Refresh the list and try again.";
 		case "CONFLICT":

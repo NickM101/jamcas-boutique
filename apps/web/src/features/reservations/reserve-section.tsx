@@ -12,8 +12,8 @@ import { BookingForm } from "./booking-form";
 import type { BookableVariant } from "./types";
 
 type ReserveSectionProps = {
+	/** Internal stock location for the fitting; never shown to the customer. */
 	branchId: string;
-	branchName: string;
 	variant: BookableVariant;
 };
 
@@ -23,11 +23,7 @@ type ReserveSectionProps = {
  * Sign-in is required (R-005). The CTA carries the current product page as a
  * same-origin return path, so the customer comes back to the booking form.
  */
-export function ReserveSection({
-	branchId,
-	branchName,
-	variant,
-}: ReserveSectionProps) {
+export function ReserveSection({ branchId, variant }: ReserveSectionProps) {
 	const { data: session, isPending } = authClient.useSession();
 	const pathname = usePathname();
 
@@ -48,17 +44,11 @@ export function ReserveSection({
 					Sign in to reserve
 				</Link>
 				<p className="text-muted-foreground text-xs">
-					Sign in to book a free fitting at {branchName}.
+					Sign in to book a free fitting.
 				</p>
 			</div>
 		);
 	}
 
-	return (
-		<BookingForm
-			branchId={branchId}
-			branchName={branchName}
-			variant={variant}
-		/>
-	);
+	return <BookingForm branchId={branchId} variant={variant} />;
 }

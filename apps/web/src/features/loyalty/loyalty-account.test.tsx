@@ -85,6 +85,25 @@ describe("LoyaltyAccount", () => {
 		expect(screen.getByText("No points activity yet")).toBeInTheDocument();
 	});
 
+	it("shows progress to the minimum redemption below the threshold", () => {
+		useLoyaltySummary.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: { pointsBalance: 40, rule, transactions: [] },
+		});
+
+		render(<LoyaltyAccount />);
+
+		const progress = screen.getByRole("progressbar", {
+			name: "Progress to the minimum redemption",
+		});
+		expect(progress).toHaveAttribute("aria-valuenow", "40");
+		expect(progress).toHaveAttribute("aria-valuemax", "100");
+		expect(
+			screen.getByText(/Earn 60 more points to reach the 100 point minimum/),
+		).toBeInTheDocument();
+	});
+
 	it("shows the balance, the rule summary and the ledger", () => {
 		useLoyaltySummary.mockReturnValue({
 			isPending: false,
@@ -99,6 +118,10 @@ describe("LoyaltyAccount", () => {
 		render(<LoyaltyAccount />);
 
 		expect(screen.getByText("220")).toBeInTheDocument();
+		expect(screen.getByText(/worth KES 220/)).toBeInTheDocument();
+		expect(
+			screen.getByText(/enough points to redeem on your next purchase/),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText(/Earn 1 point for every KES 100 you spend/),
 		).toBeInTheDocument();

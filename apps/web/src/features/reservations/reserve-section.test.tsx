@@ -38,13 +38,7 @@ describe("ReserveSection", () => {
 	it("sends signed-out customers to the login page", () => {
 		useSession.mockReturnValue({ data: null, isPending: false });
 
-		render(
-			<ReserveSection
-				branchId="b1"
-				branchName="Chuka Main"
-				variant={variant}
-			/>,
-		);
+		render(<ReserveSection branchId="b1" variant={variant} />);
 
 		expect(
 			screen.getByRole("link", { name: "Sign in to reserve" }),
@@ -54,13 +48,7 @@ describe("ReserveSection", () => {
 	it("waits for the session before showing a booking control", () => {
 		useSession.mockReturnValue({ data: null, isPending: true });
 
-		render(
-			<ReserveSection
-				branchId="b1"
-				branchName="Chuka Main"
-				variant={variant}
-			/>,
-		);
+		render(<ReserveSection branchId="b1" variant={variant} />);
 
 		expect(
 			screen.queryByRole("link", { name: "Sign in to reserve" }),

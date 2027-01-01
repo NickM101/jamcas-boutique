@@ -3,6 +3,7 @@ import type { Database } from "@jamcas-boutique/db";
 import { user } from "@jamcas-boutique/db/schema/auth";
 import { branches, branchSettings } from "@jamcas-boutique/db/schema/branches";
 import {
+	productImages,
 	products,
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
@@ -167,7 +168,13 @@ export type SaleItemUnitDetail = {
 	releasedAt: Date | null;
 };
 
-export type SaleItemDetail = SaleItemRow & { units?: SaleItemUnitDetail[] };
+export type SaleItemDetail = SaleItemRow & {
+	units?: SaleItemUnitDetail[];
+	/** Storefront slug of the current product, for linking from a sale. */
+	productSlug: string | null;
+	/** Primary product image (first by sort order when none is primary). */
+	image: { secureUrl: string; altText: string | null } | null;
+};
 
 export type SaleDetail = SaleRow & {
 	branch: { id: string; name: string };
@@ -1008,15 +1015,63 @@ async function loadSaleItemDetails(
 		)
 		.orderBy(asc(garmentUnits.serial));
 	const unitsByItem = Map.groupBy(unitRows, (row) => row.saleItemId);
-	return items.map((item) => ({
-		...item,
-		units: (unitsByItem.get(item.id) ?? []).map((entry) => ({
-			id: entry.unit.id,
-			serial: entry.unit.serial,
-			status: entry.unit.status,
-			releasedAt: entry.releasedAt,
-		})),
-	}));
+
+	// Current product slug and primary image per variant, so sale detail
+	// views can show the piece (and link to it) without a second lookup.
+	// Snapshots above stay authoritative for name/price/variant.
+	const productRows = await executor
+		.select({
+			variantId: productVariants.id,
+			productId: productVariants.productId,
+			slug: products.slug,
+		})
+		.from(productVariants)
+		.innerJoin(products, eq(products.id, productVariants.productId))
+		.where(
+			inArray(
+				productVariants.id,
+				items.map((item) => item.variantId),
+			),
+		);
+	const productByVariant = new Map(
+		productRows.map((row) => [row.variantId, row]),
+	);
+	const productIds = [...new Set(productRows.map((row) => row.productId))];
+	const imageRows =
+		productIds.length === 0
+			? []
+			: await executor
+					.select({
+						productId: productImages.productId,
+						secureUrl: productImages.secureUrl,
+						altText: productImages.altText,
+						isPrimary: productImages.isPrimary,
+					})
+					.from(productImages)
+					.where(inArray(productImages.productId, productIds))
+					.orderBy(asc(productImages.sortOrder), asc(productImages.createdAt));
+	const imagesByProduct = Map.groupBy(imageRows, (row) => row.productId);
+
+	return items.map((item) => {
+		const product = productByVariant.get(item.variantId);
+		const images = product
+			? (imagesByProduct.get(product.productId) ?? [])
+			: [];
+		const primary = images.find((image) => image.isPrimary) ?? images[0];
+		return {
+			...item,
+			productSlug: product?.slug ?? null,
+			image: primary
+				? { secureUrl: primary.secureUrl, altText: primary.altText }
+				: null,
+			units: (unitsByItem.get(item.id) ?? []).map((entry) => ({
+				id: entry.unit.id,
+				serial: entry.unit.serial,
+				status: entry.unit.status,
+				releasedAt: entry.releasedAt,
+			})),
+		};
+	});
 }
 
 async function loadSaleDetail(

@@ -9,10 +9,12 @@ export type BranchOption = {
 };
 
 export type VariantAvailability = {
-	branchId: string;
+	/** Null when the API aggregates stock across every active branch. */
+	branchId: string | null;
 	onHand: number;
 	reserved: number;
 	available: number;
+	byBranch?: { branchId: string; branchName: string; available: number }[];
 };
 
 /** One sellable variant with branch availability (matches catalogue.listProducts). */

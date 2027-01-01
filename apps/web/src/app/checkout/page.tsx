@@ -34,15 +34,19 @@ export default async function CheckoutPage({
 	}
 
 	return (
-		<main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
+		<main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6">
 			<div className="space-y-1">
-				<h1 className="text-2xl font-semibold">Checkout</h1>
+				<h1 className="text-lg font-bold tracking-wide uppercase sm:text-xl">
+					Checkout
+				</h1>
 				<p className="text-muted-foreground text-sm">
-					Confirm your details and collection branch. Stock is held while you
+					Confirm your details for collection in store. Stock is held while you
 					pay.
 				</p>
 			</div>
-			<CheckoutScreen defaultName={session.user.name} />
+			<div className="mt-6">
+				<CheckoutScreen defaultName={session.user.name} />
+			</div>
 		</main>
 	);
 }

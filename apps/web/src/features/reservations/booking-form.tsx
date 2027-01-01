@@ -17,8 +17,8 @@ import type { BookableVariant } from "./types";
 import { useAvailability, useCreateReservation } from "./use-reservations";
 
 type BookingFormProps = {
+	/** Internal stock location for the fitting; never shown to the customer. */
 	branchId: string;
-	branchName: string;
 	variant: BookableVariant;
 	/** Injectable clock so tests can pin date and past-slot behaviour. */
 	now?: Date;
@@ -27,25 +27,26 @@ type BookingFormProps = {
 /**
  * Customer fitting booking form.
  *
- * Client-side checks are UX only: stock, capacity, slot validity and branch
- * scope are all re-validated by `reservations.create` inside a transaction.
+ * Client-side checks are UX only: stock, capacity and slot validity are
+ * all re-validated by `reservations.create` inside a transaction. The
+ * branch behind `branchId` is an internal detail and is never named here.
  */
 export function BookingForm({
 	branchId,
-	branchName,
 	variant,
 	now = new Date(),
 }: BookingFormProps) {
 	const [date, setDate] = useState(() => todayIsoDate(undefined, now));
 	const [selectedStartAt, setSelectedStartAt] = useState<string>();
-	const [rawQuantity, setRawQuantity] = useState("1");
+	const [quantityPreference, setQuantityPreference] = useState(1);
 	const [priority, setPriority] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 
 	const availability = useAvailability(branchId, date);
 	const createReservation = useCreateReservation();
 
-	const quantity = capQuantity(Number(rawQuantity), variant.available);
+	const quantity = capQuantity(quantityPreference, variant.available);
+	const maxQuantity = Math.max(variant.available, 1);
 	const priorityFeeMinor = availability.data?.priorityFeeMinor ?? 0;
 	const priorityOffered = priorityFeeMinor > 0;
 	const selectedSlot = availability.data?.slots.find(
@@ -65,7 +66,6 @@ export function BookingForm({
 			return (
 				<PriorityPaymentPanel
 					instructions={created.priorityInstructions}
-					branchName={branchName}
 					appointmentStartAt={created.appointment.startAt}
 					timeZone={availability.data?.timezone}
 					onBookAnother={resetForm}
@@ -76,7 +76,6 @@ export function BookingForm({
 		return (
 			<BookingConfirmation
 				reservation={created}
-				branchName={branchName}
 				timeZone={availability.data?.timezone}
 				onBookAnother={resetForm}
 			/>
@@ -95,7 +94,7 @@ export function BookingForm({
 			return;
 		}
 		if (variant.available < 1) {
-			setFormError("This size is out of stock at the selected branch.");
+			setFormError("This size is out of stock right now.");
 			return;
 		}
 
@@ -112,15 +111,8 @@ export function BookingForm({
 		<form
 			onSubmit={handleSubmit}
 			aria-label="Reserve for fitting"
-			className="space-y-4"
+			className="flex min-h-full flex-col gap-4"
 		>
-			<div className="space-y-1">
-				<h2 className="text-base font-semibold">Reserve for fitting</h2>
-				<p className="text-muted-foreground text-xs">
-					At {branchName}. Choose a date, time and quantity.
-				</p>
-			</div>
-
 			<div className="space-y-2">
 				<Label htmlFor="fitting-date">Fitting date</Label>
 				<Input
@@ -170,18 +162,47 @@ export function BookingForm({
 
 			<div className="space-y-2">
 				<Label htmlFor="fitting-quantity">Quantity</Label>
-				<Input
-					id="fitting-quantity"
-					type="number"
-					inputMode="numeric"
-					min={1}
-					max={Math.max(variant.available, 1)}
-					value={quantity}
-					onChange={(event) => setRawQuantity(event.target.value)}
-					className="h-11 max-w-24"
-				/>
+				<div className="flex w-full items-center border">
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						className="h-11 flex-1"
+						aria-label="Decrease quantity"
+						disabled={quantity <= 1}
+						onClick={() =>
+							setQuantityPreference(
+								capQuantity(quantity - 1, variant.available),
+							)
+						}
+					>
+						−
+					</Button>
+					<output
+						id="fitting-quantity"
+						aria-live="polite"
+						className="flex h-11 min-w-8 flex-1 items-center justify-center border-x text-center text-sm"
+					>
+						{quantity}
+					</output>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						className="h-11 flex-1"
+						aria-label="Increase quantity"
+						disabled={quantity >= maxQuantity}
+						onClick={() =>
+							setQuantityPreference(
+								capQuantity(quantity + 1, variant.available),
+							)
+						}
+					>
+						+
+					</Button>
+				</div>
 				<p className="text-muted-foreground text-xs">
-					{variant.available} available at {branchName} for{" "}
+					{variant.available} available for{" "}
 					{formatVariant(variant.size, variant.colour)}.
 				</p>
 			</div>
@@ -206,32 +227,38 @@ export function BookingForm({
 				</div>
 			) : null}
 
-			{formError ? (
-				<p role="alert" className="text-destructive text-sm">
-					{formError}
-				</p>
-			) : null}
+			{/* Pinned to the bottom of the drawer scroll area so the submit
+			    action (and any validation error) stays reachable while the
+			    date, slots and quantity scroll behind it. The negative
+			    margins bleed the bar to the drawer padding edges. */}
+			<div className="bg-background sticky bottom-0 -mx-4 mt-auto -mb-4 space-y-3 border-t px-4 pt-3 pb-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+				{formError ? (
+					<p role="alert" className="text-destructive text-sm">
+						{formError}
+					</p>
+				) : null}
 
-			{createReservation.error ? (
-				<p role="alert" className="text-destructive text-sm">
-					{getErrorMessage(createReservation.error)}
-				</p>
-			) : null}
+				{createReservation.error ? (
+					<p role="alert" className="text-destructive text-sm">
+						{getErrorMessage(createReservation.error)}
+					</p>
+				) : null}
 
-			<Button
-				type="submit"
-				size="lg"
-				className="min-h-11 w-full"
-				disabled={createReservation.isPending}
-			>
-				{createReservation.isPending ? "Reserving…" : "Reserve fitting"}
-			</Button>
-			<p className="text-muted-foreground text-xs">
-				Reservations are free. We hold the items for you until your fitting.
-				{priorityOffered
-					? " Priority fitting is optional and paid after booking."
-					: ""}
-			</p>
+				<Button
+					type="submit"
+					size="lg"
+					className="min-h-11 w-full"
+					disabled={createReservation.isPending}
+				>
+					{createReservation.isPending ? "Reserving…" : "Reserve fitting"}
+				</Button>
+				<p className="text-muted-foreground text-xs">
+					Reservations are free. We hold the items for you until your fitting.
+					{priorityOffered
+						? " Priority fitting is optional and paid after booking."
+						: ""}
+				</p>
+			</div>
 		</form>
 	);
 }

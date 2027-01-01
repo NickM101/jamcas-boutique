@@ -119,6 +119,9 @@ export function MeasurementsAccount() {
 		setNotes(snapshot.notes ?? "");
 		setErrors({});
 		setStatus(null);
+		document
+			.getElementById("measurements-form")
+			?.scrollIntoView?.({ block: "start" });
 	}
 
 	function handleDelete(id: string) {
@@ -189,12 +192,17 @@ export function MeasurementsAccount() {
 		);
 	}
 
+	const filledCount = MEASUREMENT_FIELDS.filter(
+		(field) => values[field.key].trim().length > 0,
+	).length;
+
 	return (
 		<div className="space-y-8">
 			<form
+				id="measurements-form"
 				onSubmit={handleSubmit}
 				aria-label={editingId ? "Edit measurements" : "Add measurements"}
-				className="space-y-4"
+				className="bg-card space-y-4 border p-4 sm:p-5"
 				noValidate
 			>
 				<div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -210,6 +218,7 @@ export function MeasurementsAccount() {
 								size="sm"
 								variant={unit === option.value ? "default" : "outline"}
 								aria-pressed={unit === option.value}
+								className="min-h-11"
 								onClick={() => handleUnitChange(option.value)}
 							>
 								{option.label}
@@ -225,6 +234,12 @@ export function MeasurementsAccount() {
 						? " Inch entries are rounded to the nearest half centimetre."
 						: ""}
 				</p>
+
+				{filledCount > 0 ? (
+					<p aria-live="polite" className="text-muted-foreground text-xs">
+						{filledCount} of {MEASUREMENT_FIELDS.length} fields filled
+					</p>
+				) : null}
 
 				<div className="grid gap-3 sm:grid-cols-2">
 					{MEASUREMENT_FIELDS.map((field) => {
@@ -276,7 +291,7 @@ export function MeasurementsAccount() {
 						maxLength={1000}
 						value={notes}
 						onChange={(event) => setNotes(event.target.value)}
-						placeholder="Fitting notes, e.g. measured at the Chuka Main branch."
+						placeholder="Fitting notes, e.g. measured when you visited the boutique."
 					/>
 				</div>
 

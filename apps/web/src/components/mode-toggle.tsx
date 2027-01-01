@@ -1,37 +1,35 @@
 "use client";
 
-import { Button } from "@jamcas-boutique/ui/components/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@jamcas-boutique/ui/components/dropdown-menu";
-import { Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import * as React from "react";
+import { useEffect, useState } from "react";
 
-export function ModeToggle() {
-	const { setTheme } = useTheme();
+const themes = ["light", "dark", "system"] as const;
+type Theme = (typeof themes)[number];
+
+function isTheme(value: string | undefined): value is Theme {
+	return value !== undefined && themes.includes(value as Theme);
+}
+
+export function ModeToggle({ className }: { className?: string }) {
+	const { theme, setTheme } = useTheme();
+	const [mounted, setMounted] = useState(false);
+
+	useEffect(() => setMounted(true), []);
+
+	const current: Theme = mounted && isTheme(theme) ? theme : "system";
+	const next = themes[(themes.indexOf(current) + 1) % themes.length];
+	const Icon = current === "light" ? Sun : current === "dark" ? Moon : Monitor;
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger render={<Button variant="outline" size="icon" />}>
-				<Sun className="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-				<Moon className="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-				<span className="sr-only">Toggle theme</span>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end">
-				<DropdownMenuItem onClick={() => setTheme("light")}>
-					Light
-				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => setTheme("dark")}>
-					Dark
-				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => setTheme("system")}>
-					System
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
+		<button
+			type="button"
+			onClick={() => setTheme(next)}
+			aria-label={`Theme: ${current}. Switch to ${next}`}
+			title={`Theme: ${current}`}
+			className={className}
+		>
+			<Icon aria-hidden="true" className="size-5" />
+		</button>
 	);
 }

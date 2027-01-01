@@ -9,8 +9,11 @@ import {
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
 import { inventory } from "@jamcas-boutique/db/schema/inventory";
+import { saleItems, sales } from "@jamcas-boutique/db/schema/sales";
 import {
 	and,
+	asc,
+	desc,
 	eq,
 	exists,
 	ilike,
@@ -22,11 +25,23 @@ import {
 
 import { ServiceError } from "./errors";
 
+export const PRODUCT_SORTS = [
+	"name",
+	"newest",
+	"price-asc",
+	"price-desc",
+	"popular",
+] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
 export type ProductFilters = {
 	occasionSlug?: string;
 	categorySlug?: string;
 	search?: string;
 	branchId?: string;
+	sort?: ProductSort;
+	/** Home-page rows ask for a small slice; omitted means the full list. */
+	limit?: number;
 };
 
 export type GetProductInput = {
@@ -40,13 +55,34 @@ function likePattern(term: string) {
 	return `%${term.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
 }
 
+type BranchAvailabilityRow = {
+	branchId: string;
+	branchName: string;
+	quantityOnHand: number;
+	quantityReserved: number;
+};
+
+/** Per-branch availability, busiest branch first. */
+function toBranchAvailability(rows: BranchAvailabilityRow[]) {
+	return rows
+		.map((row) => ({
+			branchId: row.branchId,
+			branchName: row.branchName,
+			available: Math.max(0, row.quantityOnHand - row.quantityReserved),
+		}))
+		.sort(
+			(a, b) =>
+				b.available - a.available || a.branchName.localeCompare(b.branchName),
+		);
+}
+
 async function availabilityByVariant(
 	db: Database,
 	branchId: string,
 	variantIds: string[],
 ) {
 	const [branch] = await db
-		.select({ id: branches.id })
+		.select({ id: branches.id, name: branches.name })
 		.from(branches)
 		.where(and(eq(branches.id, branchId), eq(branches.active, true)));
 	if (!branch) {
@@ -59,10 +95,13 @@ async function availabilityByVariant(
 			: await db
 					.select({
 						variantId: inventory.variantId,
+						branchId: inventory.branchId,
+						branchName: branches.name,
 						quantityOnHand: inventory.quantityOnHand,
 						quantityReserved: inventory.quantityReserved,
 					})
 					.from(inventory)
+					.innerJoin(branches, eq(branches.id, inventory.branchId))
 					.where(
 						and(
 							eq(inventory.branchId, branchId),
@@ -70,17 +109,68 @@ async function availabilityByVariant(
 						),
 					);
 
-	const byVariant = new Map(rows.map((row) => [row.variantId, row]));
+	const byVariant = Map.groupBy(rows, (row) => row.variantId);
 
 	return (variantId: string) => {
-		const row = byVariant.get(variantId);
-		const onHand = row?.quantityOnHand ?? 0;
-		const reserved = row?.quantityReserved ?? 0;
+		const variantRows = byVariant.get(variantId) ?? [];
+		const byBranch = toBranchAvailability(variantRows);
+		const onHand = variantRows.reduce(
+			(sum, row) => sum + row.quantityOnHand,
+			0,
+		);
+		const reserved = variantRows.reduce(
+			(sum, row) => sum + row.quantityReserved,
+			0,
+		);
 		return {
 			branchId,
 			onHand,
 			reserved,
-			available: Math.max(0, onHand - reserved),
+			available: byBranch.reduce((sum, row) => sum + row.available, 0),
+			byBranch,
+		};
+	};
+}
+
+/**
+ * Availability summed across every active branch. Storefront detail uses it
+ * so customers see one stock answer without choosing a branch first.
+ */
+async function aggregateAvailabilityByVariant(
+	db: Database,
+	variantIds: string[],
+) {
+	const rows =
+		variantIds.length === 0
+			? []
+			: await db
+					.select({
+						variantId: inventory.variantId,
+						branchId: inventory.branchId,
+						branchName: branches.name,
+						quantityOnHand: inventory.quantityOnHand,
+						quantityReserved: inventory.quantityReserved,
+					})
+					.from(inventory)
+					.innerJoin(branches, eq(branches.id, inventory.branchId))
+					.where(
+						and(
+							eq(branches.active, true),
+							inArray(inventory.variantId, variantIds),
+						),
+					);
+
+	const byVariant = Map.groupBy(rows, (row) => row.variantId);
+
+	return (variantId: string) => {
+		const variantRows = byVariant.get(variantId) ?? [];
+		const byBranch = toBranchAvailability(variantRows);
+		return {
+			branchId: null,
+			onHand: variantRows.reduce((sum, row) => sum + row.quantityOnHand, 0),
+			reserved: variantRows.reduce((sum, row) => sum + row.quantityReserved, 0),
+			available: byBranch.reduce((sum, row) => sum + row.available, 0),
+			byBranch,
 		};
 	};
 }
@@ -91,6 +181,7 @@ async function enrichProducts(
 	db: Database,
 	rows: (ProductRow & { category: typeof categories.$inferSelect })[],
 	branchId?: string,
+	options: { aggregateAvailability?: boolean } = {},
 ) {
 	const productIds = rows.map((row) => row.product.id);
 
@@ -127,13 +218,18 @@ async function enrichProducts(
 	const occasionsByProduct = Map.groupBy(occasionRows, (row) => row.productId);
 
 	const availability =
-		branchId === undefined
-			? undefined
-			: await availabilityByVariant(
+		branchId !== undefined
+			? await availabilityByVariant(
 					db,
 					branchId,
 					variantRows.map((variant) => variant.id),
-				);
+				)
+			: options.aggregateAvailability
+				? await aggregateAvailabilityByVariant(
+						db,
+						variantRows.map((variant) => variant.id),
+					)
+				: undefined;
 
 	return rows.map(({ product, category }) => ({
 		...product,
@@ -147,6 +243,40 @@ async function enrichProducts(
 			availability: availability ? availability(variant.id) : null,
 		})),
 	}));
+}
+
+/** Sale states that count as a completed sale for the popular ranking. */
+const SOLD_STATUSES = ["PAID", "COMPLETED"] as const;
+
+/**
+ * Units sold per product, as a correlated subquery so the catalogue query
+ * keeps its single row per product. Products with no sales rank last.
+ */
+const unitsSold = sql<number>`(
+	select coalesce(sum(${saleItems.quantity}), 0)
+	from ${saleItems}
+	inner join ${productVariants} on ${productVariants.id} = ${saleItems.variantId}
+	inner join ${sales} on ${sales.id} = ${saleItems.saleId}
+	where ${productVariants.productId} = ${products.id}
+		and ${sales.status} in (${sql.join(
+			SOLD_STATUSES.map((status) => sql`${status}`),
+			sql`, `,
+		)})
+)`;
+
+function productOrder(sort: ProductSort | undefined) {
+	switch (sort) {
+		case "newest":
+			return [desc(products.createdAt), products.name];
+		case "price-asc":
+			return [asc(products.basePriceMinor), products.name];
+		case "price-desc":
+			return [desc(products.basePriceMinor), products.name];
+		case "popular":
+			return [desc(unitsSold), products.name];
+		default:
+			return [products.name];
+	}
 }
 
 /** Public catalogue listing: always active products only. */
@@ -185,12 +315,14 @@ export async function listProducts(db: Database, filters: ProductFilters) {
 		);
 	}
 
-	const rows = await db
+	const query = db
 		.select({ product: products, category: categories })
 		.from(products)
 		.innerJoin(categories, eq(categories.id, products.categoryId))
 		.where(and(...conditions))
-		.orderBy(products.name);
+		.orderBy(...productOrder(filters.sort));
+
+	const rows = await (filters.limit ? query.limit(filters.limit) : query);
 
 	return await enrichProducts(db, rows, filters.branchId);
 }
@@ -233,7 +365,9 @@ export async function getProduct(db: Database, input: GetProductInput) {
 		throw new ServiceError("NOT_FOUND", "Product not found");
 	}
 
-	const [product] = await enrichProducts(db, [row], input.branchId);
+	const [product] = await enrichProducts(db, [row], input.branchId, {
+		aggregateAvailability: input.branchId === undefined,
+	});
 	if (!product) {
 		throw new ServiceError("NOT_FOUND", "Product not found");
 	}

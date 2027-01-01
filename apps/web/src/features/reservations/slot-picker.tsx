@@ -45,7 +45,7 @@ export function SlotPicker({
 	if (availability.closed) {
 		return (
 			<p className="text-muted-foreground text-sm">
-				The branch is closed on this date. Choose another day.
+				We are closed on this date. Choose another day.
 			</p>
 		);
 	}

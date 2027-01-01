@@ -144,6 +144,12 @@ export function useAdminCustomer(customerProfileId: string | null) {
 	});
 }
 
+/** "Notify me" requests for out-of-stock sizes (OWNER/MANAGER). */
+export function useStockNotificationRequests(input: PageInput) {
+	const trpc = useTRPC();
+	return useQuery(trpc.admin.stockNotifications.list.queryOptions(input));
+}
+
 /** Report hooks run only for a valid date range. */
 export function useSalesSummary(
 	range: AdminDateRange | null,

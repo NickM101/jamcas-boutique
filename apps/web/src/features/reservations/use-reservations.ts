@@ -13,12 +13,13 @@ export function useAvailability(branchId: string, date: string) {
 	});
 }
 
-/** The signed-in customer's own reservations. */
-export function useMyReservations() {
+/** The signed-in customer's own reservations. Pass `enabled=false` while signed out. */
+export function useMyReservations(enabled = true) {
 	const trpc = useTRPC();
-	return useQuery(
-		trpc.reservations.mine.queryOptions({ limit: 50, offset: 0 }),
-	);
+	return useQuery({
+		...trpc.reservations.mine.queryOptions({ limit: 50, offset: 0 }),
+		enabled,
+	});
 }
 
 function useInvalidateReservations() {

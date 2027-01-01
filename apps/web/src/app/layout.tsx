@@ -4,8 +4,11 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
+import { SiteFooter } from "@/components/store/site-footer";
 import { InstallPrompt } from "@/features/pwa/install-prompt";
 import { RegisterServiceWorker } from "@/features/pwa/register-service-worker";
+import { getSiteUrl } from "@/lib/site-url";
+import { STORE_INFO } from "@/lib/store-info";
 
 const geistSans = Geist({
 	variable: "--font-geist-sans",
@@ -18,9 +21,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+	metadataBase: new URL(getSiteUrl()),
 	title: "Jamcas Boutique",
-	description:
-		"Ready-made outfits for every occasion, with two branches in Chuka, Kenya.",
+	description: `Ready-made outfits for every occasion at ${STORE_INFO.shortAddress}, Kenya.`,
 	applicationName: "Jamcas Boutique",
 	icons: {
 		icon: [
@@ -57,9 +60,10 @@ export default function RootLayout({
 				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
 			>
 				<Providers>
-					<div className="grid min-h-svh grid-rows-[auto_1fr]">
+					<div className="grid min-h-svh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
 						<Header />
 						{children}
+						<SiteFooter />
 					</div>
 					<InstallPrompt />
 					<RegisterServiceWorker />

@@ -56,11 +56,24 @@ function isCartItem(value: unknown): value is CartItem {
 		typeof item.unitPriceMinor === "number" &&
 		Number.isInteger(item.unitPriceMinor) &&
 		item.unitPriceMinor >= 0 &&
-		(item.branchHint === undefined || typeof item.branchHint === "string")
+		// Display fields are optional: older stored bags predate them.
+		(item.slug === undefined ||
+			item.slug === null ||
+			typeof item.slug === "string") &&
+		(item.imageUrl === undefined ||
+			item.imageUrl === null ||
+			typeof item.imageUrl === "string") &&
+		(item.imageAlt === undefined ||
+			item.imageAlt === null ||
+			typeof item.imageAlt === "string")
 	);
 }
 
-/** Parse and validate a stored bag; malformed entries are dropped, not trusted. */
+/**
+ * Parse and validate a stored bag; malformed entries are dropped, not trusted.
+ * Older stored bags may contain the same variant on several lines, so
+ * duplicates are merged here before they ever reach the cart UI.
+ */
 export function parseStoredCart(raw: string | null): CartItem[] {
 	if (!raw) {
 		return [];
@@ -70,7 +83,20 @@ export function parseStoredCart(raw: string | null): CartItem[] {
 		if (!Array.isArray(parsed)) {
 			return [];
 		}
-		return parsed.filter(isCartItem);
+		const merged = new Map<string, CartItem>();
+		for (const item of parsed.filter(isCartItem)) {
+			const existing = merged.get(item.variantId);
+			merged.set(
+				item.variantId,
+				existing
+					? {
+							...item,
+							quantity: clampQuantity(existing.quantity + item.quantity),
+						}
+					: item,
+			);
+		}
+		return [...merged.values()];
 	} catch {
 		return [];
 	}

@@ -14,6 +14,7 @@ import * as catalogueService from "../services/admin/catalogue";
 import * as customersService from "../services/admin/customers";
 import * as loyaltyRulesService from "../services/admin/loyalty";
 import * as reportsService from "../services/admin/reports";
+import * as stockNotificationsService from "../services/admin/stock-notifications";
 import * as usersService from "../services/admin/users";
 import * as inventoryService from "../services/inventory";
 import * as unitsService from "../services/units";
@@ -672,6 +673,18 @@ const customersRouter = router({
 		}),
 });
 
+const stockNotificationsRouter = router({
+	list: authedProcedure
+		.input(z.object({ ...pagination }))
+		.query(async ({ ctx, input }) => {
+			await requireRole(ctx.db, ctx.session, CUSTOMER_DIRECTORY_ROLES);
+			return await stockNotificationsService.listStockNotificationRequests(
+				ctx.db,
+				input,
+			);
+		}),
+});
+
 /**
  * Resolve the branch scope of a report: an explicit branch must be one the
  * caller can access; without one, branch-scoped managers only see their own.
@@ -877,6 +890,7 @@ export const adminRouter = router({
 	loyalty: loyaltyRouter,
 	users: usersRouter,
 	customers: customersRouter,
+	stockNotifications: stockNotificationsRouter,
 	reports: reportsRouter,
 	audit: auditRouter,
 	units: unitsRouter,

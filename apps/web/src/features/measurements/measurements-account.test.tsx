@@ -182,6 +182,8 @@ describe("MeasurementsAccount", () => {
 
 		const items = screen.getAllByRole("article");
 		expect(items[0]).toHaveTextContent("14 Dec 2026");
+		expect(items[0]).toHaveTextContent("Latest");
+		expect(items[0]).toHaveTextContent("3 of 7 measurements");
 		expect(items[1]).toHaveTextContent("10 Dec 2026");
 		expect(screen.getByText("91.5 cm")).toBeInTheDocument();
 		expect(screen.getByText("Fitting at Chuka Main")).toBeInTheDocument();
@@ -192,6 +194,18 @@ describe("MeasurementsAccount", () => {
 		render(<MeasurementsAccount />);
 
 		expect(screen.getByText("No measurements saved yet")).toBeInTheDocument();
+		expect(
+			screen.getByTestId("empty-illustration-measurements"),
+		).toBeInTheDocument();
+	});
+
+	it("counts filled fields while the form is being completed", async () => {
+		const user = userEvent.setup();
+		render(<MeasurementsAccount />);
+
+		await user.type(screen.getByLabelText(/Waist/), "80");
+
+		expect(screen.getByText("1 of 7 fields filled")).toBeInTheDocument();
 	});
 
 	it("shows a history error with a retry", async () => {

@@ -7,30 +7,31 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
+	--background: oklch(0.985 0.012 78);
+	--foreground: oklch(0.25 0.035 28);
+	--card: oklch(0.998 0.005 78);
+	--card-foreground: oklch(0.25 0.035 28);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
+	--primary: oklch(0.43 0.095 153);
+	--primary-foreground: oklch(0.985 0.01 80);
+	--secondary: oklch(0.94 0.035 76);
+	--secondary-foreground: oklch(0.32 0.05 35);
+	--muted: oklch(0.955 0.018 76);
+	--muted-foreground: oklch(0.49 0.035 35);
+	--accent: oklch(0.91 0.07 35);
+	--accent-foreground: oklch(0.32 0.07 35);
 	--destructive: oklch(0.58 0.22 27);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
+	--border: oklch(0.88 0.025 75);
+	--input: oklch(0.88 0.025 75);
+	--ring: oklch(0.58 0.09 150);
 	--chart-1: oklch(0.809 0.105 251.813);
 	--chart-2: oklch(0.623 0.214 259.815);
 	--chart-3: oklch(0.546 0.245 262.881);
 	--chart-4: oklch(0.488 0.243 264.376);
 	--chart-5: oklch(0.424 0.199 265.638);
 	--radius: 0.625rem;
+	--font-serif: Georgia, "Times New Roman", serif;
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.145 0 0);
 	--sidebar-primary: oklch(0.205 0 0);
@@ -42,24 +43,24 @@
 }
 
 .dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.87 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.269 0 0);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.371 0 0);
-	--accent-foreground: oklch(0.985 0 0);
+	--background: oklch(0.18 0.018 35);
+	--foreground: oklch(0.94 0.018 75);
+	--card: oklch(0.23 0.022 35);
+	--card-foreground: oklch(0.94 0.018 75);
+	--popover: oklch(0.23 0.022 35);
+	--popover-foreground: oklch(0.94 0.018 75);
+	--primary: oklch(0.72 0.09 150);
+	--primary-foreground: oklch(0.18 0.018 35);
+	--secondary: oklch(0.29 0.025 38);
+	--secondary-foreground: oklch(0.94 0.018 75);
+	--muted: oklch(0.27 0.02 38);
+	--muted-foreground: oklch(0.72 0.025 65);
+	--accent: oklch(0.34 0.045 35);
+	--accent-foreground: oklch(0.94 0.018 75);
 	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
+	--border: oklch(1 0.02 75 / 12%);
+	--input: oklch(1 0.02 75 / 16%);
+	--ring: oklch(0.72 0.09 150);
 	--chart-1: oklch(0.809 0.105 251.813);
 	--chart-2: oklch(0.623 0.214 259.815);
 	--chart-3: oklch(0.546 0.245 262.881);
@@ -120,11 +121,236 @@
 @layer base {
 	* {
 		@apply border-border outline-ring/50;
+		/* Firefox (and other scrollbar-width engines): thin, theme-tinted thumb. */
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(
+				in oklch,
+				var(--muted-foreground) 45%,
+				transparent
+			)
+			transparent;
 	}
 	body {
 		@apply font-sans bg-background text-foreground;
 	}
 	html {
 		@apply font-sans;
+	}
+	/* WebKit/Blink: 10px hit area with a slim pill thumb (transparent border +
+	   padding-box clipping leaves ~4px of visible thumb that darkens on hover).
+	   The track stays transparent so the surface colour shows through. */
+	::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+	::-webkit-scrollbar-track,
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+		background-clip: padding-box;
+		border: 3px solid transparent;
+		border-radius: 999px;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+		background-clip: padding-box;
+		border: 3px solid transparent;
+	}
+}
+
+@layer components {
+	.seasonal-banner {
+		position: relative;
+		overflow: hidden;
+		padding: 0.55rem 1rem 0.65rem;
+		color: #f8eed9;
+		background:
+			radial-gradient(
+				ellipse at 50% -55%,
+				oklch(0.6 0.12 35 / 60%),
+				transparent 60%
+			),
+			radial-gradient(
+				ellipse at 8% 130%,
+				oklch(0.55 0.09 150 / 50%),
+				transparent 45%
+			),
+			radial-gradient(
+				ellipse at 92% 130%,
+				oklch(0.55 0.09 150 / 50%),
+				transparent 45%
+			),
+			linear-gradient(
+				105deg,
+				oklch(0.24 0.07 153),
+				oklch(0.3 0.085 150) 48%,
+				oklch(0.22 0.07 153)
+			);
+		border-bottom: 1px solid oklch(0.82 0.12 80 / 30%);
+	}
+	.seasonal-banner::after {
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		height: 1px;
+		background: linear-gradient(
+			90deg,
+			transparent,
+			oklch(0.86 0.11 85 / 65%) 18%,
+			oklch(0.86 0.11 85 / 65%) 82%,
+			transparent
+		);
+		content: "";
+		pointer-events: none;
+	}
+	.dark .seasonal-banner {
+		color: #f6ead2;
+		background:
+			radial-gradient(
+				ellipse at 50% -55%,
+				oklch(0.55 0.11 35 / 45%),
+				transparent 60%
+			),
+			linear-gradient(
+				105deg,
+				oklch(0.19 0.055 153),
+				oklch(0.24 0.065 150) 50%,
+				oklch(0.18 0.055 153)
+			);
+	}
+	.seasonal-banner .banner-twinkle {
+		transform-origin: center;
+		animation: seasonal-twinkle 3.8s ease-in-out infinite;
+	}
+	.seasonal-banner .banner-sway {
+		transform-origin: top center;
+		animation: seasonal-sway 5.5s ease-in-out infinite;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.seasonal-banner .banner-twinkle,
+		.seasonal-banner .banner-sway {
+			animation: none;
+		}
+	}
+	.nav-icon {
+		display: inline-flex;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		align-items: center;
+		justify-content: center;
+		border-radius: 999px;
+		color: var(--foreground);
+		transition:
+			background-color 0.2s,
+			color 0.2s;
+	}
+	.nav-icon:hover {
+		background: var(--secondary);
+		color: var(--primary);
+	}
+	.nav-search-button {
+		display: flex;
+		height: 2.25rem;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		margin-right: 0.35rem;
+		border-radius: 999px;
+		background: var(--primary);
+		padding: 0 0.9rem;
+		color: var(--primary-foreground);
+		font-size: 0.8rem;
+		font-weight: 600;
+	}
+	.header-search {
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--muted);
+		transition:
+			border-color 0.2s,
+			box-shadow 0.2s,
+			background-color 0.2s;
+	}
+	.header-search:focus-within {
+		border-color: var(--primary);
+		background: var(--card);
+		box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 15%, transparent);
+	}
+	/* Slimmer scrollbar for horizontal rails and small scroll regions.
+	   Firefox's `thin` is already applied globally; WebKit gets an 8px bar
+	   with a ~4px visible thumb via the global thumb styling above. */
+	.scrollbar-thin::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	.scrollbar-thin::-webkit-scrollbar-thumb,
+	.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+		border-width: 2px;
+	}
+}
+
+@keyframes seasonal-twinkle {
+	0%,
+	100% {
+		opacity: 0.4;
+		transform: scale(0.8) rotate(0deg);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1.08) rotate(12deg);
+	}
+}
+
+@keyframes seasonal-sway {
+	0%,
+	100% {
+		transform: rotate(-4deg);
+	}
+	50% {
+		transform: rotate(4deg);
+	}
+}
+
+@keyframes bag-pop {
+	0% {
+		transform: scale(0.6);
+	}
+	55% {
+		transform: scale(1.35);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+.animate-bag-pop {
+	animation: bag-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes check-pop {
+	0% {
+		transform: scale(0);
+		opacity: 0;
+	}
+	60% {
+		transform: scale(1.25);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+.animate-check-pop {
+	animation: check-pop 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.animate-bag-pop,
+	.animate-check-pop {
+		animation: none;
 	}
 }

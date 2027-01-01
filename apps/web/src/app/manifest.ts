@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
 
+import { STORE_INFO } from "@/lib/store-info";
+
 export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "Jamcas Boutique",
 		short_name: "Jamcas",
-		description:
-			"Ready-made outfits for every occasion, with two branches in Chuka, Kenya.",
+		description: `Ready-made outfits for every occasion at ${STORE_INFO.shortAddress}, Kenya.`,
 		id: "/",
 		lang: "en",
 		start_url: "/",

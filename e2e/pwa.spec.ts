@@ -203,7 +203,7 @@ test("offline navigation falls back to the cached offline page", async ({
 
 		await expectOfflineFallback(page);
 		await expect(page.getByTestId("product-price")).toHaveCount(0);
-		await expect(page.getByText(/available at/)).toHaveCount(0);
+		await expect(page.getByText(/available for/)).toHaveCount(0);
 
 		const cacheState = await page.evaluate(async () => {
 			const keys = await caches.keys();
@@ -245,7 +245,7 @@ test("offline product page never presents cached product data", async ({
 	await page.goto(PRODUCT_PATH);
 	const productName = await page.getByRole("heading", { level: 1 }).innerText();
 	const price = await page.getByTestId("product-price").innerText();
-	const stock = await page.getByText(/available at/).innerText();
+	const stock = await page.getByText(/available for/).innerText();
 	expect(productName).toBeTruthy();
 	expect(price).toContain("KES");
 
@@ -258,7 +258,7 @@ test("offline product page never presents cached product data", async ({
 		await expect(page.getByText(price)).toHaveCount(0);
 		await expect(page.getByText(stock)).toHaveCount(0);
 		await expect(page.getByTestId("product-price")).toHaveCount(0);
-		await expect(page.getByText(/available at/)).toHaveCount(0);
+		await expect(page.getByText(/available for/)).toHaveCount(0);
 	} finally {
 		await context.setOffline(false);
 	}

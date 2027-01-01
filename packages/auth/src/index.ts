@@ -21,6 +21,16 @@ export function createAuth(
 		}),
 		trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
 		emailAndPassword: { enabled: true },
+		user: {
+			// Email editing on the account page. No verification mailer is
+			// configured yet, so unverified addresses (every sign-up today)
+			// change immediately; wiring emailVerification.sendVerificationEmail
+			// (Resend) is required before verified accounts can change email.
+			changeEmail: {
+				enabled: true,
+				updateEmailWithoutVerification: true,
+			},
+		},
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
 		advanced: {

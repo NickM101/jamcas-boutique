@@ -1,6 +1,6 @@
 import type { Database } from "@jamcas-boutique/db";
 import { user } from "@jamcas-boutique/db/schema/auth";
-import { branches, userRoles } from "@jamcas-boutique/db/schema/branches";
+import { userRoles } from "@jamcas-boutique/db/schema/branches";
 import { customerProfiles } from "@jamcas-boutique/db/schema/customers";
 import { notifications } from "@jamcas-boutique/db/schema/notifications";
 import { appointments } from "@jamcas-boutique/db/schema/reservations";
@@ -404,14 +404,12 @@ export async function createAppointmentReminders(
 			id: appointments.id,
 			startAt: appointments.startAt,
 			userId: customerProfiles.userId,
-			branchName: branches.name,
 		})
 		.from(appointments)
 		.innerJoin(
 			customerProfiles,
 			eq(customerProfiles.id, appointments.customerProfileId),
 		)
-		.innerJoin(branches, eq(branches.id, appointments.branchId))
 		.where(
 			and(
 				eq(appointments.status, "SCHEDULED"),
@@ -433,7 +431,7 @@ export async function createAppointmentReminders(
 					recipientUserId: appointment.userId,
 					type: "APPOINTMENT_REMINDER",
 					title: "Appointment reminder",
-					body: `Your fitting appointment at ${appointment.branchName} starts at ${appointment.startAt.toISOString()}.`,
+					body: `Your fitting appointment starts at ${appointment.startAt.toISOString()}.`,
 					entityType: "APPOINTMENT",
 					entityId: appointment.id,
 					dedupeKey: `REMINDER:${appointment.id}`,

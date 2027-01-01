@@ -12,7 +12,10 @@ import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 
 import { ProductCard } from "@/features/catalogue/product-card";
-import type { CatalogueFiltersValue } from "@/lib/catalogue";
+import {
+	type CatalogueFiltersValue,
+	parseCatalogueSort,
+} from "@/lib/catalogue";
 import { useTRPC } from "@/utils/trpc";
 
 type CatalogueListingProps = {
@@ -51,6 +54,7 @@ export function CatalogueListing({
 			search: filters.search || undefined,
 			categorySlug: filters.category || undefined,
 			occasionSlug: occasionSlug || filters.occasion || undefined,
+			sort: parseCatalogueSort(filters.sort),
 		}),
 	);
 

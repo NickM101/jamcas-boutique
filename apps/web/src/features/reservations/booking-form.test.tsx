@@ -77,7 +77,6 @@ function renderForm() {
 		<QueryClientProvider client={queryClient}>
 			<BookingForm
 				branchId="b1"
-				branchName="Chuka Main"
 				variant={{
 					id: "v1",
 					sku: "JB-DR-001-S-EMR",
@@ -106,15 +105,55 @@ describe("BookingForm", () => {
 		availabilityQueryFn.mockResolvedValue(availability);
 	});
 
-	it("caps the quantity at the selected variant's availability", async () => {
+	it("steps the quantity between one and the variant's availability", async () => {
 		const user = userEvent.setup();
 		renderForm();
 
+		const decrease = screen.getByRole("button", {
+			name: "Decrease quantity",
+		});
+		const increase = screen.getByRole("button", {
+			name: "Increase quantity",
+		});
 		const quantity = screen.getByLabelText("Quantity");
-		await user.clear(quantity);
-		await user.type(quantity, "5");
 
-		expect(quantity).toHaveValue(3);
+		expect(screen.queryByRole("spinbutton")).toBeNull();
+		expect(decrease).toBeDisabled();
+		expect(quantity).toHaveTextContent("1");
+
+		await user.click(increase);
+		expect(quantity).toHaveTextContent("2");
+
+		await user.click(increase);
+		expect(quantity).toHaveTextContent("3");
+		expect(increase).toBeDisabled();
+
+		await user.click(decrease);
+		expect(quantity).toHaveTextContent("2");
+		expect(increase).toBeEnabled();
+	});
+
+	it("submits the stepped quantity", async () => {
+		createMutationFn.mockResolvedValue({
+			id: "r1",
+			reference: "RSV-20261214-ABCD1234",
+			status: "CONFIRMED",
+			appointment: {
+				startAt: "2026-12-14T06:00:00.000Z",
+				endAt: "2026-12-14T06:45:00.000Z",
+			},
+		});
+		renderForm();
+		const user = await selectSlot();
+
+		await user.click(screen.getByRole("button", { name: "Increase quantity" }));
+		await user.click(screen.getByRole("button", { name: "Reserve fitting" }));
+
+		expect(createMutationFn.mock.calls[0]?.[0]).toEqual({
+			branchId: "b1",
+			startAt: "2026-12-14T06:00:00.000Z",
+			items: [{ variantId: "v1", quantity: 2 }],
+		});
 	});
 
 	it("requires a fitting time before submitting", async () => {
@@ -148,7 +187,7 @@ describe("BookingForm", () => {
 			await screen.findByRole("heading", { name: "Fitting reserved" }),
 		).toBeInTheDocument();
 		expect(screen.getByText("RSV-20261214-ABCD1234")).toBeInTheDocument();
-		expect(screen.getByText("Chuka Main")).toBeInTheDocument();
+		expect(screen.queryByText("Chuka Main")).not.toBeInTheDocument();
 		expect(screen.getByText("Confirmed")).toBeInTheDocument();
 		expect(screen.getByText(/09:00/)).toBeInTheDocument();
 		expect(

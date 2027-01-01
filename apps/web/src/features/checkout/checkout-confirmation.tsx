@@ -9,16 +9,33 @@ import {
 	EmptyTitle,
 } from "@jamcas-boutique/ui/components/empty";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
+import {
+	ArrowLeft,
+	CalendarX,
+	CheckCircle2,
+	Clock,
+	CreditCard,
+	Store,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductImage } from "@/components/store/product-image";
 import { formatPoints } from "@/features/loyalty/format";
 import { ReturnRequestAction } from "@/features/returns/return-request-action";
+import { productPath } from "@/lib/product-url";
+import { STORE_INFO } from "@/lib/store-info";
 import { isMockPaymentAttempt } from "./checkout-session";
 import { getCheckoutErrorMessage } from "./errors";
 import { formatMoneyMinor, formatSaleDateTime, formatVariant } from "./format";
 import { SaleStatusBadge } from "./sale-status-badge";
-import { isAwaitingPayment, isClosed, isFulfilled } from "./status";
-import type { ConfirmPaymentOutcome } from "./types";
+import {
+	isAwaitingPayment,
+	isClosed,
+	isFulfilled,
+	PAYMENT_METHOD_LABELS,
+	PAYMENT_STATUS_LABELS,
+} from "./status";
+import type { ConfirmPaymentOutcome, SaleDetail } from "./types";
 import {
 	useCancelSale,
 	useConfirmOnlinePayment,
@@ -30,13 +47,81 @@ const OUTCOME_MESSAGES: Record<ConfirmPaymentOutcome, string> = {
 	ALREADY_CONFIRMED: "This payment was already confirmed.",
 	PENDING:
 		"The payment provider has not confirmed the payment yet. Check again shortly.",
-	FAILED: "The payment failed. You can try again or cancel the order.",
+	FAILED: "The payment failed. You can try again or cancel the purchase.",
 	IGNORED:
-		"This order can no longer be paid because it expired or was cancelled.",
+		"This purchase can no longer be paid because it expired or was cancelled.",
 };
 
+function SummaryRow({
+	label,
+	value,
+	strong = false,
+}: {
+	label: string;
+	value: string;
+	strong?: boolean;
+}) {
+	return (
+		<div className="flex items-baseline justify-between gap-3 text-sm">
+			<dt className="text-muted-foreground">{label}</dt>
+			<dd className={strong ? "font-semibold tabular-nums" : "tabular-nums"}>
+				{value}
+			</dd>
+		</div>
+	);
+}
+
+/** Recorded payments for this purchase, newest shape first as returned. */
+function PaymentsSection({ sale }: { sale: SaleDetail }) {
+	if (!sale.payments || sale.payments.length === 0) {
+		return null;
+	}
+
+	return (
+		<section
+			aria-labelledby="purchase-payments-heading"
+			className="bg-card space-y-3 border p-4"
+		>
+			<h2
+				id="purchase-payments-heading"
+				className="flex items-center gap-2 text-base font-semibold"
+			>
+				<CreditCard aria-hidden="true" className="size-4 shrink-0" />
+				Payments
+			</h2>
+			<ul className="space-y-2">
+				{sale.payments.map((payment) => {
+					const when = payment.paidAt ?? payment.createdAt;
+					return (
+						<li
+							key={payment.id}
+							className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+						>
+							<span>
+								<span className="font-medium">
+									{PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+								</span>
+								{payment.status ? (
+									<span className="text-muted-foreground">
+										{" "}
+										· {PAYMENT_STATUS_LABELS[payment.status]}
+										{when ? ` · ${formatSaleDateTime(when)}` : ""}
+									</span>
+								) : null}
+							</span>
+							<span className="shrink-0 tabular-nums">
+								{formatMoneyMinor(payment.amountMinor)}
+							</span>
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+}
+
 /**
- * Order confirmation and detail view for one sale reference.
+ * Purchase confirmation and detail view for one sale reference.
  *
  * The customer's own sales list is the lookup source (the API only exposes
  * `get` by sale id), which also keeps branch/customer ownership enforced by
@@ -52,8 +137,9 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 	if (sale.isPending) {
 		return (
 			<div className="space-y-2" role="status" aria-busy="true">
-				<span className="sr-only">Loading order</span>
+				<span className="sr-only">Loading purchase</span>
 				<Skeleton className="h-10 w-2/3" />
+				<Skeleton className="h-40 w-full" />
 				<Skeleton className="h-40 w-full" />
 			</div>
 		);
@@ -65,7 +151,9 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 				role="alert"
 				className="border-destructive/40 bg-destructive/5 space-y-3 border p-4"
 			>
-				<h1 className="text-lg font-semibold">We couldn’t load that order</h1>
+				<h1 className="text-lg font-semibold">
+					We couldn’t load that purchase
+				</h1>
 				<p className="text-muted-foreground text-sm">
 					{getCheckoutErrorMessage(sale.error)}
 				</p>
@@ -80,9 +168,12 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 					</Button>
 					<Link
 						href="/account/orders"
-						className={buttonVariants({ variant: "ghost" })}
+						className={buttonVariants({
+							variant: "ghost",
+							className: "min-h-11",
+						})}
 					>
-						My orders
+						My purchases
 					</Link>
 				</div>
 			</div>
@@ -93,9 +184,9 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 		return (
 			<Empty className="border">
 				<EmptyHeader>
-					<EmptyTitle>Order not found</EmptyTitle>
+					<EmptyTitle>Purchase not found</EmptyTitle>
 					<EmptyDescription>
-						We couldn’t find an order with reference {reference} on your
+						We couldn’t find a purchase with reference {reference} on your
 						account.
 					</EmptyDescription>
 				</EmptyHeader>
@@ -104,7 +195,7 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 						href="/account/orders"
 						className={buttonVariants({ className: "min-h-11" })}
 					>
-						View my orders
+						View my purchases
 					</Link>
 				</EmptyContent>
 			</Empty>
@@ -113,12 +204,12 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 
 	const detail = sale.data;
 	const outcome = confirmPayment.data?.outcome;
-	const loyaltyPaymentMinor = detail.payments
+	const loyaltyPaymentMinor = (detail.payments ?? [])
 		.filter((payment) => payment.method === "LOYALTY")
 		.reduce((sum, payment) => sum + payment.amountMinor, 0);
 	const loyaltyValueMinor = Math.max(
 		loyaltyPaymentMinor,
-		detail.loyaltyValueMinor,
+		detail.loyaltyValueMinor ?? 0,
 	);
 	const loyaltyPoints =
 		detail.loyaltyPointsRequested > 0 ? detail.loyaltyPointsRequested : null;
@@ -127,35 +218,80 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 	const loyaltyVisible =
 		loyaltyPaymentMinor > 0 ||
 		(isAwaitingPayment(detail.status) && loyaltyValueMinor > 0);
+	const amountPayableMinor = Math.max(0, detail.totalMinor - loyaltyValueMinor);
+	// What is still to pay now: the API balance, less any loyalty value that
+	// is only reserved (not yet settled as a LOYALTY payment) on a pending sale.
+	const balanceMinor =
+		typeof detail.balanceDueMinor === "number"
+			? detail.balanceDueMinor
+			: detail.totalMinor;
+	const amountDueMinor = Math.max(
+		0,
+		balanceMinor -
+			(loyaltyVisible && loyaltyPaymentMinor === 0 ? loyaltyValueMinor : 0),
+	);
+	const itemCount = (detail.items ?? []).reduce(
+		(sum, item) => sum + item.quantity,
+		0,
+	);
+	const awaitingPayment = isAwaitingPayment(detail.status);
 
 	return (
 		<div className="space-y-5">
-			<header className="space-y-1">
+			<Link
+				href="/account/orders"
+				className={buttonVariants({
+					variant: "ghost",
+					className: "min-h-11 -ml-3 gap-1.5",
+				})}
+			>
+				<ArrowLeft aria-hidden="true" className="size-4" />
+				My purchases
+			</Link>
+
+			<header className="space-y-1.5">
 				<p className="text-muted-foreground text-xs tracking-wide uppercase">
-					Order
+					Purchase
 				</p>
-				<h1 className="font-mono text-xl font-semibold">{detail.reference}</h1>
+				<h1 className="font-mono text-xl font-semibold break-all">
+					{detail.reference}
+				</h1>
 				<div className="flex flex-wrap items-center gap-2">
 					<SaleStatusBadge status={detail.status} />
 					<span className="text-muted-foreground text-xs">
-						Placed {formatSaleDateTime(detail.createdAt)}
+						Placed {formatSaleDateTime(detail.createdAt)} ·{" "}
+						{detail.channel === "POS" ? "In-store" : "Online"}
 					</span>
 				</div>
 			</header>
 
-			{isAwaitingPayment(detail.status) ? (
+			{awaitingPayment ? (
 				<section
 					aria-labelledby="payment-heading"
-					className="space-y-3 border p-4"
+					className="space-y-3 border border-l-4 border-amber-500/40 bg-amber-500/5 p-4"
 				>
-					<h2 id="payment-heading" className="text-lg font-semibold">
+					<h2
+						id="payment-heading"
+						className="flex items-center gap-2 text-lg font-semibold"
+					>
+						<Clock
+							aria-hidden="true"
+							className="size-5 shrink-0 text-amber-600 dark:text-amber-400"
+						/>
 						Complete payment
 					</h2>
 					{detail.expiresAt ? (
-						<p className="text-muted-foreground text-sm">
-							Your items are held until {formatSaleDateTime(detail.expiresAt)}.
+						<p className="text-sm">
+							<span className="text-muted-foreground">Held until </span>
+							{formatSaleDateTime(detail.expiresAt)}
 						</p>
 					) : null}
+					<p className="text-sm">
+						<span className="text-muted-foreground">Amount due </span>
+						<span className="text-base font-semibold tabular-nums">
+							{formatMoneyMinor(amountDueMinor)}
+						</span>
+					</p>
 					{mockPayment ? (
 						<p className="text-sm">
 							<strong>Test mode:</strong> the local mock payment provider is in
@@ -203,7 +339,7 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 								Confirm cancellation of {detail.reference}
 							</legend>
 							<p className="text-sm">
-								Cancel this order? The items held for you will be released.
+								Cancel this purchase? The items held for you will be released.
 							</p>
 							<div className="flex flex-col gap-2 sm:flex-row">
 								<Button
@@ -234,7 +370,7 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 									disabled={cancelSale.isPending}
 									onClick={() => setConfirmingCancel(false)}
 								>
-									Keep order
+									Keep purchase
 								</Button>
 							</div>
 						</fieldset>
@@ -245,7 +381,7 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 							className="min-h-11"
 							onClick={() => setConfirmingCancel(true)}
 						>
-							Cancel order
+							Cancel purchase
 						</Button>
 					)}
 					{cancelSale.error ? (
@@ -259,15 +395,45 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 			{isFulfilled(detail.status) ? (
 				<section
 					aria-labelledby="paid-heading"
-					className="space-y-2 border border-emerald-500/40 bg-emerald-500/5 p-4"
+					className={
+						detail.status === "COMPLETED"
+							? "space-y-2 border border-l-4 border-blue-500/40 bg-blue-500/5 p-4"
+							: "space-y-2 border border-l-4 border-emerald-500/40 bg-emerald-500/5 p-4"
+					}
 				>
-					<h2 id="paid-heading" className="text-lg font-semibold">
-						{detail.status === "COMPLETED"
-							? "Order completed"
-							: "Payment received"}
+					<h2
+						id="paid-heading"
+						className="flex items-center gap-2 text-lg font-semibold"
+					>
+						{detail.status === "COMPLETED" ? (
+							<>
+								<CheckCircle2
+									aria-hidden="true"
+									className="size-5 shrink-0 text-blue-600 dark:text-blue-400"
+								/>
+								Order completed
+							</>
+						) : (
+							<>
+								<Store
+									aria-hidden="true"
+									className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+								/>
+								Payment received
+							</>
+						)}
 					</h2>
 					{detail.status === "COMPLETED" ? (
-						<p className="text-sm">This order has been collected. Thank you!</p>
+						<>
+							<p className="text-sm">
+								This purchase has been collected. Thank you!
+							</p>
+							{detail.completedAt ? (
+								<p className="text-muted-foreground text-sm">
+									Completed {formatSaleDateTime(detail.completedAt)}
+								</p>
+							) : null}
+						</>
 					) : (
 						<>
 							<p className="text-sm">
@@ -275,36 +441,34 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 							</p>
 							<p className="text-sm">
 								<span className="text-muted-foreground">Collect at: </span>
-								{detail.branch.name}, Chuka
+								Jamcas Boutique, Chuka
 							</p>
 						</>
 					)}
-					<Link
-						href="/account/orders"
-						className={buttonVariants({
-							variant: "outline",
-							className: "min-h-11",
-						})}
-					>
-						View my orders
-					</Link>
 				</section>
 			) : null}
 
 			{isClosed(detail.status) ? (
 				<section
 					aria-labelledby="closed-heading"
-					className="space-y-2 border p-4"
+					className="bg-muted/20 space-y-2 border p-4"
 				>
-					<h2 id="closed-heading" className="text-lg font-semibold">
+					<h2
+						id="closed-heading"
+						className="flex items-center gap-2 text-lg font-semibold"
+					>
+						<CalendarX
+							aria-hidden="true"
+							className="text-muted-foreground size-5 shrink-0"
+						/>
 						{detail.status === "EXPIRED"
-							? "This order expired"
-							: "This order was cancelled"}
+							? "This purchase expired"
+							: "This purchase was cancelled"}
 					</h2>
 					<p className="text-muted-foreground text-sm">
 						{detail.status === "EXPIRED"
-							? "The payment hold expired and the items were released. You can place a new order."
-							: "The held items were released. You can place a new order."}
+							? "The payment hold expired and the items were released. You can place a new purchase."
+							: "The held items were released. You can place a new purchase."}
 					</p>
 					<Link href="/" className={buttonVariants({ className: "min-h-11" })}>
 						Back to the catalogue
@@ -312,66 +476,165 @@ export function CheckoutConfirmation({ reference }: { reference: string }) {
 				</section>
 			) : null}
 
-			<section aria-labelledby="order-items-heading" className="space-y-3">
-				<h2 id="order-items-heading" className="text-base font-semibold">
-					Items
-				</h2>
-				<ul className="space-y-2">
-					{detail.items.map((item) => (
-						<li
-							key={item.id}
-							className="flex flex-wrap items-start justify-between gap-2 text-sm"
-						>
-							<div>
-								<p className="font-medium">{item.productNameSnapshot}</p>
-								<p className="text-muted-foreground text-xs">
-									{formatVariant(item.sizeSnapshot, item.colourSnapshot)} · Qty{" "}
-									{item.quantity}
-								</p>
-								<p className="text-muted-foreground text-xs">
-									{item.skuSnapshot}
-								</p>
-							</div>
-							<p>{formatMoneyMinor(item.lineTotalMinor)}</p>
-						</li>
-					))}
-				</ul>
-				<div className="flex items-center justify-between border-t pt-2 text-sm">
-					<span className="text-muted-foreground">
-						{loyaltyVisible ? "Merchandise total" : "Total"}
-					</span>
-					<span
-						className={loyaltyVisible ? undefined : "text-base font-semibold"}
+			<div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+				<div className="order-2 min-w-0 space-y-6 lg:order-1">
+					<section
+						aria-labelledby="order-items-heading"
+						className="bg-card space-y-3 border p-4"
 					>
-						{formatMoneyMinor(detail.totalMinor)}
-					</span>
-				</div>
-				{loyaltyVisible ? (
-					<>
-						<div className="flex items-center justify-between text-sm">
-							<span className="text-muted-foreground">
-								Loyalty points
-								{loyaltyPoints ? ` (${formatPoints(loyaltyPoints)} pts)` : ""}
-								{loyaltyPaymentMinor > 0 ? "" : " (reserved)"}
-							</span>
-							<span>-{formatMoneyMinor(loyaltyValueMinor)}</span>
-						</div>
-						<div className="flex items-center justify-between text-sm">
-							<span className="text-muted-foreground">Amount payable</span>
-							<span className="text-base font-semibold">
-								{formatMoneyMinor(
-									Math.max(0, detail.totalMinor - loyaltyValueMinor),
-								)}
-							</span>
-						</div>
-					</>
-				) : null}
-				<p className="text-muted-foreground text-xs">
-					Collection branch: {detail.branch.name}
-				</p>
-			</section>
+						<h2 id="order-items-heading" className="text-base font-semibold">
+							Items
+						</h2>
+						<ul className="space-y-3">
+							{(detail.items ?? []).map((item) => (
+								<li key={item.id} className="flex items-start gap-3 text-sm">
+									<div className="bg-muted w-16 shrink-0 overflow-hidden sm:w-20">
+										<ProductImage
+											image={item.image ?? null}
+											name={item.productNameSnapshot}
+										/>
+									</div>
+									<div className="min-w-0 flex-1">
+										{item.productSlug ? (
+											<Link
+												href={productPath(item.productSlug)}
+												className="font-medium hover:underline"
+											>
+												{item.productNameSnapshot}
+											</Link>
+										) : (
+											<p className="font-medium">{item.productNameSnapshot}</p>
+										)}
+										<p className="text-muted-foreground text-xs">
+											{formatVariant(item.sizeSnapshot, item.colourSnapshot)} ·
+											Qty {item.quantity}
+										</p>
+										<p className="text-muted-foreground text-xs">
+											{item.skuSnapshot}
+										</p>
+									</div>
+									<p className="shrink-0 font-medium tabular-nums">
+										{formatMoneyMinor(item.lineTotalMinor)}
+									</p>
+								</li>
+							))}
+						</ul>
+					</section>
 
-			<ReturnRequestAction sale={detail} />
+					<PaymentsSection sale={detail} />
+
+					<ReturnRequestAction
+						sale={detail}
+						className="min-h-11 w-full sm:w-auto"
+					/>
+				</div>
+
+				<aside
+					aria-label="Purchase summary and collection"
+					className="order-1 space-y-4 lg:sticky lg:top-28 lg:order-2"
+				>
+					<section
+						aria-labelledby="purchase-summary-heading"
+						className="bg-card space-y-3 border p-4"
+					>
+						<h2 id="purchase-summary-heading" className="text-sm font-semibold">
+							Summary
+						</h2>
+						<dl className="space-y-2">
+							<div className="flex items-baseline justify-between gap-3 text-sm">
+								<dt className="text-muted-foreground">Reference</dt>
+								<dd className="font-mono text-xs font-medium break-all">
+									{detail.reference}
+								</dd>
+							</div>
+							<SummaryRow
+								label="Placed"
+								value={formatSaleDateTime(detail.createdAt)}
+							/>
+							<SummaryRow
+								label="Type"
+								value={detail.channel === "POS" ? "In-store" : "Online"}
+							/>
+							<SummaryRow
+								label="Items"
+								value={`${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+							/>
+						</dl>
+						<dl className="space-y-2 border-t pt-3">
+							{typeof detail.subtotalMinor === "number" ? (
+								<SummaryRow
+									label="Subtotal"
+									value={formatMoneyMinor(detail.subtotalMinor)}
+								/>
+							) : null}
+							{typeof detail.discountMinor === "number" &&
+							detail.discountMinor > 0 ? (
+								<SummaryRow
+									label="Discount"
+									value={`-${formatMoneyMinor(detail.discountMinor)}`}
+								/>
+							) : null}
+							<SummaryRow
+								label={loyaltyVisible ? "Merchandise total" : "Total"}
+								value={formatMoneyMinor(detail.totalMinor)}
+								strong={!awaitingPayment && !loyaltyVisible}
+							/>
+							{loyaltyVisible ? (
+								<SummaryRow
+									label={`Loyalty points${loyaltyPoints ? ` (${formatPoints(loyaltyPoints)} pts)` : ""}${loyaltyPaymentMinor > 0 ? "" : " (reserved)"}`}
+									value={`-${formatMoneyMinor(loyaltyValueMinor)}`}
+								/>
+							) : null}
+							{awaitingPayment ? (
+								<div className="border-t pt-2">
+									<SummaryRow
+										label="Amount due"
+										value={formatMoneyMinor(amountDueMinor)}
+										strong
+									/>
+								</div>
+							) : loyaltyVisible ? (
+								<div className="border-t pt-2">
+									<SummaryRow
+										label="Amount payable"
+										value={formatMoneyMinor(amountPayableMinor)}
+										strong
+									/>
+								</div>
+							) : null}
+						</dl>
+					</section>
+
+					{!isClosed(detail.status) ? (
+						<section
+							aria-labelledby="purchase-collection-heading"
+							className="bg-muted/30 space-y-2 border p-4"
+						>
+							<h2
+								id="purchase-collection-heading"
+								className="text-sm font-semibold"
+							>
+								Collecting your purchase
+							</h2>
+							<p className="text-muted-foreground text-sm">
+								Bring your order reference when you collect at Jamcas Boutique,
+								Chuka.
+							</p>
+							<p className="text-sm">
+								Need help?{" "}
+								<a
+									href={STORE_INFO.whatsappUrl}
+									target="_blank"
+									rel="noreferrer"
+									className="underline underline-offset-4"
+								>
+									WhatsApp us
+								</a>
+							</p>
+						</section>
+					) : null}
+				</aside>
+			</div>
 		</div>
 	);
 }

@@ -35,7 +35,7 @@ export function getCheckoutErrorMessage(error: unknown): string {
 		case "UNAUTHORIZED":
 			return "Your session has expired. Sign in again to continue.";
 		case "CONFLICT":
-			return "Some pieces in your bag are no longer available at this branch. Update your bag and try again.";
+			return "Some pieces in your bag are no longer available. Update your bag and try again.";
 		case "NOT_FOUND":
 			return "One of the pieces in your bag is no longer available. Remove it and try again.";
 		case "BAD_REQUEST":

@@ -71,11 +71,11 @@ describe("ReservationList", () => {
 		expect(screen.getByText(label)).toBeInTheDocument();
 	});
 
-	it("shows the reference, branch, appointment and items", () => {
+	it("shows the reference, appointment and items without the branch", () => {
 		renderList([makeReservation()]);
 
 		expect(screen.getByText("RSV-20261214-ABCD1234")).toBeInTheDocument();
-		expect(screen.getByText("Chuka Main")).toBeInTheDocument();
+		expect(screen.queryByText("Chuka Main")).not.toBeInTheDocument();
 		expect(screen.getByText(/Fitting:/)).toBeInTheDocument();
 		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
 		expect(screen.getByText(/Qty 2/)).toBeInTheDocument();
@@ -135,9 +135,23 @@ describe("ReservationList", () => {
 		).toBeNull();
 	});
 
+	it("shows next-step guidance for active fittings", () => {
+		renderList([makeReservation({ status: "READY" })]);
+
+		expect(
+			screen.getByText(/Your fitting pieces are ready/),
+		).toBeInTheDocument();
+	});
+
 	it("shows an empty state when there are no reservations", () => {
 		renderList([]);
 
 		expect(screen.getByText("No reservations yet")).toBeInTheDocument();
+		expect(
+			screen.getByTestId("empty-illustration-reservations"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Browse the shop" }),
+		).toHaveAttribute("href", "/shop");
 	});
 });

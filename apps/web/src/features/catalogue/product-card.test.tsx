@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { WishlistProvider } from "@/features/wishlist/wishlist-context";
+
 import { ProductCard, type ProductCardData } from "./product-card";
 
 vi.mock("next/link", () => ({
@@ -29,32 +31,54 @@ const product: ProductCardData = {
 	],
 };
 
+function renderCard(card: ReactNode) {
+	return render(<WishlistProvider>{card}</WishlistProvider>);
+}
+
 describe("ProductCard", () => {
-	it("shows the product name, style number and formatted KES price", () => {
-		render(<ProductCard product={product} />);
+	it("shows the product name and formatted KES price", () => {
+		renderCard(<ProductCard product={product} />);
 
 		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
-		expect(screen.getByText(/JB-DR-001/)).toBeInTheDocument();
 		expect(screen.getByText("From KES 8,500")).toBeInTheDocument();
 	});
 
-	it("lists available sizes and colours", () => {
-		render(<ProductCard product={product} />);
+	it("omits the price when no price is known", () => {
+		renderCard(
+			<ProductCard
+				product={{ ...product, basePriceMinor: null, variants: [] }}
+			/>,
+		);
 
-		expect(screen.getByText("Sizes: S · M")).toBeInTheDocument();
-		expect(screen.getByText("Colours: Emerald")).toBeInTheDocument();
+		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
+		expect(screen.queryByText(/KES/)).not.toBeInTheDocument();
+		expect(screen.queryByText("Price unavailable")).not.toBeInTheDocument();
+	});
+
+	it("keeps the style number out of the resting card", () => {
+		renderCard(<ProductCard product={product} />);
+
+		expect(screen.queryByText(/JB-DR-001/)).not.toBeInTheDocument();
+	});
+
+	it("reveals sizes and colour swatches in the hover layer", () => {
+		renderCard(<ProductCard product={product} />);
+
+		expect(screen.getByText("S")).toBeInTheDocument();
+		expect(screen.getByText("M")).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Emerald" })).toBeInTheDocument();
 	});
 
 	it("links to the product detail page by slug", () => {
-		render(<ProductCard product={product} />);
+		renderCard(<ProductCard product={product} />);
 
 		expect(
-			screen.getByRole("link", { name: /Aurora Maxi Dress/ }),
+			screen.getByRole("link", { name: "Aurora Maxi Dress" }),
 		).toHaveAttribute("href", "/products/aurora-maxi-dress");
 	});
 
 	it("renders a labelled placeholder when the product has no image", () => {
-		render(<ProductCard product={product} />);
+		renderCard(<ProductCard product={product} />);
 
 		expect(
 			screen.getByRole("img", { name: "Aurora Maxi Dress image coming soon" }),
@@ -62,7 +86,7 @@ describe("ProductCard", () => {
 	});
 
 	it("uses the image alt text when an image exists", () => {
-		render(
+		renderCard(
 			<ProductCard
 				product={{
 					...product,

@@ -5,9 +5,13 @@ import {
 	Empty,
 	EmptyDescription,
 	EmptyHeader,
+	EmptyMedia,
 	EmptyTitle,
 } from "@jamcas-boutique/ui/components/empty";
+import { cn } from "@jamcas-boutique/ui/lib/utils";
 import { useState } from "react";
+
+import { EmptyIllustration } from "@/components/store/empty-illustration";
 
 import {
 	formatMeasurementDate,
@@ -44,6 +48,9 @@ export function MeasurementHistory({
 		return (
 			<Empty className="border">
 				<EmptyHeader>
+					<EmptyMedia>
+						<EmptyIllustration kind="measurements" />
+					</EmptyMedia>
 					<EmptyTitle>No measurements saved yet</EmptyTitle>
 					<EmptyDescription>
 						Save your first snapshot above and it will appear here as history.
@@ -55,7 +62,8 @@ export function MeasurementHistory({
 
 	return (
 		<ul className="space-y-4">
-			{snapshots.map((snapshot) => {
+			{snapshots.map((snapshot, index) => {
+				const isLatest = index === 0;
 				const date = formatMeasurementDate(snapshot.recordedAt);
 				const headingId = `measurement-${snapshot.id}`;
 				const values = MEASUREMENT_FIELDS.flatMap((field) => {
@@ -72,15 +80,30 @@ export function MeasurementHistory({
 					<li key={snapshot.id}>
 						<article
 							aria-labelledby={headingId}
-							className="space-y-3 border p-4"
+							className={cn(
+								"bg-card space-y-3 border p-4",
+								isLatest && "border-l-primary border-l-4",
+							)}
 						>
 							<div className="flex flex-wrap items-baseline justify-between gap-2">
-								<h3 id={headingId} className="text-sm font-medium">
-									{date}
-								</h3>
-								{editingId === snapshot.id ? (
-									<span className="border-border border px-2 py-1 text-xs">
-										Editing
+								<div className="flex flex-wrap items-center gap-2">
+									<h3 id={headingId} className="text-sm font-medium">
+										{date}
+									</h3>
+									{isLatest ? (
+										<span className="bg-primary/10 text-primary px-1.5 py-0.5 text-[11px] font-medium">
+											Latest
+										</span>
+									) : null}
+									{editingId === snapshot.id ? (
+										<span className="border-border border px-2 py-1 text-xs">
+											Editing
+										</span>
+									) : null}
+								</div>
+								{values.length > 0 ? (
+									<span className="text-muted-foreground text-xs">
+										{values.length} of {MEASUREMENT_FIELDS.length} measurements
 									</span>
 								) : null}
 							</div>

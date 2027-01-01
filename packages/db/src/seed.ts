@@ -42,9 +42,33 @@ const branchSeed = [
 const categorySeed = [
 	{ name: "Dresses", slug: "dresses", parentSlug: null },
 	{ name: "Evening Dresses", slug: "evening-dresses", parentSlug: "dresses" },
-	{ name: "Tops", slug: "tops", parentSlug: null },
-	{ name: "Bottoms", slug: "bottoms", parentSlug: null },
+	{ name: "Tops & Blouses", slug: "tops", parentSlug: null },
+	{ name: "Trousers & Skirts", slug: "bottoms", parentSlug: null },
+	{ name: "Jackets & Knitwear", slug: "jackets-knitwear", parentSlug: null },
 	{ name: "Accessories", slug: "accessories", parentSlug: null },
+	{
+		name: "Handbags & Clutches",
+		slug: "handbags-clutches",
+		parentSlug: "accessories",
+	},
+	{ name: "Earrings", slug: "earrings", parentSlug: "accessories" },
+	{
+		name: "Necklaces & Bracelets",
+		slug: "necklaces-bracelets",
+		parentSlug: "accessories",
+	},
+	{
+		name: "Scarves & Shawls",
+		slug: "scarves-shawls",
+		parentSlug: "accessories",
+	},
+	{ name: "Belts", slug: "belts", parentSlug: "accessories" },
+	{
+		name: "Hats, Fascinators & Hair",
+		slug: "hats-fascinators-hair",
+		parentSlug: "accessories",
+	},
+	{ name: "Shoes", slug: "shoes", parentSlug: null },
 ] as const;
 
 const occasionSeed = [
@@ -377,7 +401,7 @@ if (import.meta.main) {
 	try {
 		await seed(db);
 		console.log(
-			"Seed complete: 2 branches, 2 branch settings, 5 categories, 5 occasions, 6 products, 12 variants, 24 inventory rows, 13 product-occasion links.",
+			`Seed complete: 2 branches, 2 branch settings, ${categorySeed.length} categories, 5 occasions, 6 products, 12 variants, 24 inventory rows, 13 product-occasion links.`,
 		);
 	} finally {
 		await db.$client.close();

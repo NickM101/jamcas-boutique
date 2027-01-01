@@ -20,7 +20,31 @@ export type CatalogueFiltersValue = {
 	search: string;
 	occasion: string;
 	category: string;
+	/** Catalogue ordering; empty means the API's default name order. */
+	sort?: string;
 };
+
+export const CATALOGUE_SORTS = [
+	"name",
+	"newest",
+	"price-asc",
+	"price-desc",
+	"popular",
+] as const;
+export type CatalogueSort = (typeof CATALOGUE_SORTS)[number];
+
+export const SORT_LABELS: Record<CatalogueSort, string> = {
+	name: "Featured",
+	newest: "New arrivals",
+	"price-asc": "Price: low to high",
+	"price-desc": "Price: high to low",
+	popular: "Top sellers",
+};
+
+/** Narrow a URL sort value to one the API accepts. */
+export function parseCatalogueSort(value: string | undefined): CatalogueSort {
+	return CATALOGUE_SORTS.find((sort) => sort === value) ?? "name";
+}
 
 /** The primary image, falling back to the first image in sort order. */
 export function primaryImage<T extends { isPrimary: boolean }>(
@@ -100,7 +124,7 @@ export function catalogueHref(
 	filters: Partial<CatalogueFiltersValue>,
 ): string {
 	const params = new URLSearchParams();
-	for (const key of ["search", "occasion", "category"] as const) {
+	for (const key of ["search", "occasion", "category", "sort"] as const) {
 		const value = filters[key]?.trim();
 		if (value) {
 			params.set(key, value);

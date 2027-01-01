@@ -125,6 +125,52 @@ export async function ensureAvailableStock(input: {
 	});
 }
 
+/**
+ * Make one branch lead the storefront's silent reservation branch choice.
+ *
+ * The product page reserves at the active branch with the most available
+ * stock, so specs that assert staff-side effects at a specific branch must
+ * keep that branch ahead of the others.
+ */
+export async function ensureLeadBranchStock(input: {
+	sku: string;
+	branchName: string;
+}): Promise<void> {
+	const rows = await withClient(async (client) => {
+		const result = await client.query<{ name: string; available: number }>(
+			`SELECT b.name,
+			        GREATEST(0, i.quantity_on_hand - i.quantity_reserved) AS available
+			   FROM inventory i
+			   JOIN product_variants v ON v.id = i.variant_id
+			   JOIN branches b ON b.id = i.branch_id
+			  WHERE v.sku = $1 AND b.active = true`,
+			[input.sku],
+		);
+		return result.rows.map((row) => ({
+			name: row.name,
+			available: Number(row.available),
+		}));
+	});
+
+	const target = rows.find((row) => row.name === input.branchName);
+	if (!target) {
+		throw new Error(
+			`E2E: no inventory row for ${input.sku} at ${input.branchName}`,
+		);
+	}
+	const otherMax = Math.max(
+		0,
+		...rows
+			.filter((row) => row.name !== input.branchName)
+			.map((row) => row.available),
+	);
+
+	await ensureAvailableStock({
+		...input,
+		minimum: Math.max(target.available, otherMax + 2),
+	});
+}
+
 export type SalePaymentSnapshot = {
 	method: string;
 	status: string;

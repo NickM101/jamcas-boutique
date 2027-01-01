@@ -16,7 +16,7 @@ export default function SignInForm({
 	redirectTo,
 }: {
 	onSwitchToSignUp: () => void;
-	/** Page the user was trying to reach; unsafe values fall back to /dashboard. */
+	/** Page the user was trying to reach; unsafe values fall back to /account. */
 	redirectTo?: string;
 }) {
 	const router = useRouter();

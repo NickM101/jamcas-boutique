@@ -29,8 +29,15 @@ export type CartItem = {
 	size: string | null;
 	colour: string | null;
 	unitPriceMinor: number;
-	/** Branch the customer was browsing, used only as a checkout hint. */
-	branchHint?: string;
+	/**
+	 * Display fields captured when the piece was added so the bag can show its
+	 * photo, link to the product and offer the wishlist heart. Optional because
+	 * bags stored before these fields existed only have the core fields; the
+	 * bag UI falls back to a placeholder and no link/heart for those lines.
+	 */
+	slug?: string | null;
+	imageUrl?: string | null;
+	imageAlt?: string | null;
 };
 
 export type AddToCartInput = Omit<CartItem, "quantity"> & { quantity?: number };

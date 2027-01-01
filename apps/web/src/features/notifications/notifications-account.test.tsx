@@ -17,7 +17,7 @@ const unread: NotificationView = {
 	id: "n1",
 	type: "RESERVATION_READY",
 	title: "Your outfit is ready",
-	body: "Reservation R-123 is ready for pickup at Chuka Main.",
+	body: "Reservation R-123 is ready for pickup.",
 	readAt: null,
 	createdAt: "2026-12-14T06:00:00.000Z",
 };
@@ -125,6 +125,14 @@ describe("NotificationsAccount", () => {
 		await user.click(screen.getByRole("button", { name: "Unread only" }));
 
 		expect(screen.getByText("No unread notifications")).toBeInTheDocument();
+		expect(
+			screen.getByTestId("empty-illustration-notifications"),
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole("button", { name: "Show all notifications" }),
+		);
+		expect(screen.getByText("No notifications yet")).toBeInTheDocument();
 	});
 
 	it("lists notifications with type labels and unread emphasis", () => {

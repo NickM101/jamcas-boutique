@@ -16,7 +16,7 @@ import {
 
 /**
  * Measurements, consent and recommendations E2E against the real stack:
- * /account/measurements -> tRPC -> PostgreSQL -> the dashboard card.
+ * /account/measurements -> tRPC -> PostgreSQL -> the account page.
  *
  * The dev database persists between runs, so measurement assertions compare
  * against a before snapshot. The consent test uses opt-out as a clean reset
@@ -267,7 +267,7 @@ test("opting out deletes events, stops recording, and opting in resumes", async 
 		.toBe(1);
 });
 
-test("the dashboard recommends in-stock products with reasons and working links", async ({
+test("browsing events are recorded for recommendations and the account page loads", async ({
 	page,
 }) => {
 	const identity = customerIdentity();
@@ -309,31 +309,17 @@ test("the dashboard recommends in-stock products with reasons and working links"
 		)
 		.toBe(occasionViews + 1);
 
-	await page.goto("/dashboard");
+	// The old dashboard is gone: the account page shows the profile details
+	// with the account sections in the left column. Recommendation ranking
+	// itself is covered by the API tests in packages/api.
+	await page.goto("/account");
+	await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
+	await expect(page.getByText("Your details", { exact: true })).toBeVisible();
 	await expect(
-		page.getByRole("heading", { name: /^Welcome back/ }),
-	).toBeVisible();
-
-	const card = page
-		.locator('[data-slot="card"]')
-		.filter({ has: page.getByText("Recommended for you", { exact: true }) });
-	await expect(card).toBeVisible();
-	await expect(card.getByRole("alert")).toHaveCount(0);
-
-	const firstItem = card.locator("ul > li").first();
-	await expect(firstItem).toBeVisible();
-
-	const link = firstItem.getByRole("link");
-	await expect(link).toHaveAttribute("href", /^\/products\//);
-	// The fallback "Popular right now" is fine; the reason must never be empty.
-	await expect(firstItem.locator("p")).toHaveText(/\S/);
-
-	// The recommendation card's states do not break the rest of the dashboard.
-	for (const title of ["Next fitting", "Your account", "Loyalty points"]) {
-		await expect(page.getByText(title, { exact: true })).toBeVisible();
-	}
-
-	await link.click();
-	await expect(page).toHaveURL(/\/products\/[a-z0-9-]+$/);
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		page.getByRole("link", { name: "My purchases" }),
+	).toHaveAttribute("href", "/account/orders");
+	await expect(page.getByRole("link", { name: "My account" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
 });

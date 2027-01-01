@@ -95,6 +95,7 @@ export async function resetDatabase(db: Database) {
 			"customer_events",
 			"customer_measurement_profiles",
 			"customer_profiles",
+			"newsletter_subscribers",
 			"branch_settings",
 			"stock_transfer_items",
 			"stock_transfers",

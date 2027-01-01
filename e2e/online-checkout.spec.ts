@@ -33,21 +33,22 @@ function saleReferenceFromUrl(page: Page): string {
 	return reference ?? "";
 }
 
-/** Open the product, pick the branch and put one variant in the bag. */
+/** Open the product and put one variant in the bag. */
 async function addToBag(page: Page) {
 	await page.goto(PRODUCT_PATH);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
-	await page.getByLabel("Branch").selectOption({ label: ANNEX_BRANCH });
 
 	await page.getByRole("button", { name: "Add to bag" }).click();
 	await page.getByRole("link", { name: "View bag" }).click();
 	await expect(page).toHaveURL(/\/cart$/);
-	await expect(page.getByText("1 item in your bag")).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Shopping bag (1)" }),
+	).toBeVisible();
 }
 
 /** Fill the checkout form and land on the order confirmation page. */
 async function placeOrder(page: Page, phone: string): Promise<string> {
-	await page.getByRole("link", { name: "Go to checkout" }).click();
+	await page.getByRole("link", { name: "Checkout" }).click();
 	await expect(page).toHaveURL(/\/checkout$/);
 
 	await page
@@ -156,11 +157,11 @@ test("cancelling an unpaid online order releases the hold", async ({
 	});
 	expect(held.reserved).toBe(before.reserved + QUANTITY);
 
-	await page.getByRole("button", { name: "Cancel order" }).click();
+	await page.getByRole("button", { name: "Cancel purchase" }).click();
 	await page.getByRole("button", { name: "Confirm cancellation" }).click();
 
 	await expect(
-		page.getByRole("heading", { name: "This order was cancelled" }),
+		page.getByRole("heading", { name: "This purchase was cancelled" }),
 	).toBeVisible();
 
 	const sale = await saleByReference(reference);

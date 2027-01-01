@@ -93,7 +93,7 @@ describe("AccountReturns", () => {
 
 		expect(screen.getByText("No returns yet")).toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: "View my orders" }),
+			screen.getByRole("link", { name: "View my purchases" }),
 		).toHaveAttribute("href", "/account/orders");
 	});
 

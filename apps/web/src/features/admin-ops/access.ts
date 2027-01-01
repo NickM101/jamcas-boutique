@@ -53,6 +53,13 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
 		roles: ["OWNER", "MANAGER"],
 	},
 	{
+		href: "/staff/admin/stock-notifications",
+		title: "Stock requests",
+		description:
+			"Customers waiting for an out-of-stock size, with their WhatsApp number.",
+		roles: ["OWNER", "MANAGER"],
+	},
+	{
 		href: "/staff/admin/reports",
 		title: "Reports",
 		description:

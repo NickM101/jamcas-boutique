@@ -3,8 +3,10 @@
 import { Button } from "@jamcas-boutique/ui/components/button";
 import {
 	Empty,
+	EmptyContent,
 	EmptyDescription,
 	EmptyHeader,
+	EmptyMedia,
 	EmptyTitle,
 } from "@jamcas-boutique/ui/components/empty";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
@@ -25,6 +27,8 @@ import {
 	ShoppingCart,
 } from "lucide-react";
 import { useState } from "react";
+
+import { EmptyIllustration } from "@/components/store/empty-illustration";
 
 import {
 	formatNotificationDateTime,
@@ -76,14 +80,20 @@ function NotificationCard({
 			className={
 				unread
 					? "border-l-primary bg-muted/20 border border-l-4 p-4"
-					: "border p-4"
+					: "bg-card border p-4"
 			}
 		>
 			<div className="flex items-start gap-3">
-				<Icon
+				<span
 					aria-hidden="true"
-					className="text-muted-foreground mt-0.5 size-5 shrink-0"
-				/>
+					className={
+						unread
+							? "bg-primary/10 text-primary grid size-10 shrink-0 place-items-center"
+							: "bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center"
+					}
+				>
+					<Icon className="size-5" />
+				</span>
 				<div className="min-w-0 flex-1 space-y-1">
 					<div className="flex flex-wrap items-baseline justify-between gap-2">
 						<p className="text-muted-foreground text-xs font-medium">
@@ -205,15 +215,30 @@ export function NotificationsAccount() {
 			) : items.length === 0 ? (
 				<Empty className="border">
 					<EmptyHeader>
+						<EmptyMedia>
+							<EmptyIllustration kind="notifications" />
+						</EmptyMedia>
 						<EmptyTitle>
 							{unreadOnly ? "No unread notifications" : "No notifications yet"}
 						</EmptyTitle>
 						<EmptyDescription>
 							{unreadOnly
 								? "You are all caught up. Turn the filter off to see every notification."
-								: "Updates about your reservations, orders and appointments will appear here."}
+								: "Updates about your reservations, purchases and appointments will appear here."}
 						</EmptyDescription>
 					</EmptyHeader>
+					{unreadOnly ? (
+						<EmptyContent>
+							<Button
+								type="button"
+								variant="outline"
+								className="min-h-11"
+								onClick={() => setUnreadOnly(false)}
+							>
+								Show all notifications
+							</Button>
+						</EmptyContent>
+					) : null}
 				</Empty>
 			) : (
 				<div className="space-y-4">

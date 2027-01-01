@@ -39,7 +39,6 @@ function renderPanel(overrides: Partial<PriorityPaymentInstructions> = {}) {
 	render(
 		<PriorityPaymentPanel
 			instructions={{ ...instructions, ...overrides }}
-			branchName="Chuka Main"
 			appointmentStartAt="2026-12-14T06:00:00.000Z"
 			timeZone="Africa/Nairobi"
 		/>,

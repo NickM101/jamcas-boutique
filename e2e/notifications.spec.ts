@@ -5,7 +5,11 @@ import {
 	notificationsForEntity,
 	reservationIdByReference,
 } from "./notifications-db";
-import { ensureAvailableStock, saleByReference } from "./sales-db";
+import {
+	ensureAvailableStock,
+	ensureLeadBranchStock,
+	saleByReference,
+} from "./sales-db";
 
 /**
  * Notification inbox E2E (N-004) against the real stack:
@@ -60,10 +64,6 @@ function weekdayOf(isoDate: string): number {
 	return new Date(`${isoDate}T00:00:00Z`).getUTCDay();
 }
 
-function escapeRegExp(value: string) {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 type AvailabilityState = "open" | "empty" | "closed";
 
 /** Wait for the availability query of the currently selected date to settle. */
@@ -93,23 +93,16 @@ async function waitForAvailability(page: Page): Promise<AvailabilityState> {
 async function bookFitting(page: Page): Promise<string> {
 	// The dev database persists: earlier reservations may hold all seeded stock
 	// for this variant, so top it up (audited RECEIPT) before booking.
-	await ensureAvailableStock({
+	await ensureLeadBranchStock({
 		sku: "JB-DR-001-S-EMR",
 		branchName: MAIN_BRANCH,
-		minimum: 1,
 	});
 	await page.goto(`/products/${STYLE_NUMBER}`);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
 
-	await page
-		.getByRole("combobox", { name: "Branch" })
-		.selectOption({ label: MAIN_BRANCH });
 	await page.getByRole("button", { name: "S", exact: true }).click();
-	await expect(
-		page
-			.getByText(new RegExp(`\\d+ available at ${escapeRegExp(MAIN_BRANCH)}`))
-			.first(),
-	).toBeVisible();
+	await expect(page.getByText(/\d+ (left )?in stock\./).first()).toBeVisible();
+	await page.getByRole("button", { name: "Reserve for fitting" }).click();
 
 	const dateInput = page.getByLabel("Fitting date");
 	const minDate = await dateInput.getAttribute("min");
@@ -164,17 +157,18 @@ async function addToBag(page: Page) {
 	await expect(
 		page.getByRole("heading", { name: SALE_PRODUCT_NAME }),
 	).toBeVisible();
-	await page.getByLabel("Branch").selectOption({ label: ANNEX_BRANCH });
 
 	await page.getByRole("button", { name: "Add to bag" }).click();
 	await page.getByRole("link", { name: "View bag" }).click();
 	await expect(page).toHaveURL(/\/cart$/);
-	await expect(page.getByText("1 item in your bag")).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Shopping bag (1)" }),
+	).toBeVisible();
 }
 
 /** Fill checkout and return the sale reference from the confirmation URL. */
 async function placeOrder(page: Page): Promise<string> {
-	await page.getByRole("link", { name: "Go to checkout" }).click();
+	await page.getByRole("link", { name: "Checkout" }).click();
 	await expect(page).toHaveURL(/\/checkout$/);
 
 	await page

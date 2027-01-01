@@ -1,0 +1,180 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d2f93cb0-2604-4b4e-a9ce-efe9107872cf",
+  "prevIds": [
+    "d0dc26fa-d9a5-4ab3-a50b-f1f053d1c614"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "newsletter_subscribers"
+      ],
+      "writes": [
+        "s|tbl|public.newsletter_subscribers",
+        "n|tbl|public.newsletter_subscribers",
+        "e|tbl|public.newsletter_subscribers",
+        "n|rel|public.newsletter_subscribers",
+        "n|type|public.newsletter_subscribers",
+        "n|rel|public.newsletter_subscribers_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "newsletter_subscribers",
+        "newsletter_subscribers_email_key"
+      ],
+      "writes": [
+        "s|idx|public.newsletter_subscribers_email_key",
+        "n|idx|public.newsletter_subscribers_email_key",
+        "e|idx|public.newsletter_subscribers_email_key",
+        "n|rel|public.newsletter_subscribers_email_key"
+      ],
+      "reads": [
+        "n|tbl|public.newsletter_subscribers",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "newsletter_subscribers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "newsletter_subscribers_email_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"email\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "newsletter_subscribers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "newsletter_subscribers_email_length_check",
+        "value": "char_length(\"email\") <= 254",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "newsletter_subscribers",
+        "name": "newsletter_subscribers_email_format_check",
+        "value": "\"email\" ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

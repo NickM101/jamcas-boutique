@@ -51,6 +51,8 @@ export function makeSaleForReturn(
 				productNameSnapshot: "Chuka Wrap Dress",
 				sizeSnapshot: "M",
 				colourSnapshot: "Black",
+				productSlug: "chuka-wrap-dress",
+				image: null,
 				units: [
 					{
 						id: "unit-1",

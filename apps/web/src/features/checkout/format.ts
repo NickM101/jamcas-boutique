@@ -38,6 +38,23 @@ export function formatSaleDateTime(
 	}).format(date);
 }
 
+/** Month and year in the boutique timezone, e.g. "December 2026". */
+export function formatSaleMonth(value: DateValue | null | undefined): string {
+	if (!value) {
+		return "Date unavailable";
+	}
+	const date = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(date.getTime())) {
+		return "Date unavailable";
+	}
+
+	return new Intl.DateTimeFormat("en-KE", {
+		month: "long",
+		year: "numeric",
+		timeZone: BOUTIQUE_TIME_ZONE,
+	}).format(date);
+}
+
 /** Human label for a variant, e.g. "M · Emerald" or "One size". */
 export function formatVariant(
 	size: string | null,

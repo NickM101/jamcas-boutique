@@ -12,7 +12,6 @@ import { useConfirmPriorityPayment } from "./use-reservations";
 
 type PriorityPaymentPanelProps = {
 	instructions: PriorityPaymentInstructions;
-	branchName: string;
 	appointmentStartAt: string | Date;
 	timeZone?: string;
 	onBookAnother?: () => void;
@@ -28,7 +27,6 @@ type PriorityPaymentPanelProps = {
  */
 export function PriorityPaymentPanel({
 	instructions,
-	branchName,
 	appointmentStartAt,
 	timeZone,
 	onBookAnother,
@@ -49,7 +47,7 @@ export function PriorityPaymentPanel({
 						: "Priority fitting payment pending"}
 				</h2>
 				<p className="text-sm">
-					Your fitting at {branchName} on{" "}
+					Your fitting on{" "}
 					{formatAppointmentDateTime(appointmentStartAt, timeZone)}{" "}
 					{confirmed
 						? "is confirmed."
@@ -96,7 +94,7 @@ export function PriorityPaymentPanel({
 							role="alert"
 							className="border-destructive/40 bg-destructive/5 text-destructive border p-3 text-sm"
 						>
-							The payment did not go through. Try again or pay at the branch.
+							The payment did not go through. Try again or pay in store.
 						</p>
 					) : null}
 					{confirmPayment.error ? (

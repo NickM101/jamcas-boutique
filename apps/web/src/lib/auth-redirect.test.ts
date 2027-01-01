@@ -15,7 +15,7 @@ describe("auth redirects", () => {
 		expect(isSafeRedirectPath("/staff/reservations")).toBe(true);
 	});
 
-	it("falls back to the dashboard for missing or unsafe targets", () => {
+	it("falls back to the account page for missing or unsafe targets", () => {
 		for (const value of [
 			undefined,
 			null,

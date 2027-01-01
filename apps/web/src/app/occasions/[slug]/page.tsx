@@ -19,7 +19,7 @@ export default async function OccasionPage({
 	const [{ slug }, query] = await Promise.all([params, searchParams]);
 
 	return (
-		<main className="mx-auto w-full max-w-6xl px-4 py-6">
+		<main className="mx-auto w-full max-w-[1600px] px-4 py-6">
 			<OccasionBrowser
 				occasionSlug={slug}
 				initialFilters={{

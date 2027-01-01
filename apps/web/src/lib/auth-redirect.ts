@@ -1,7 +1,7 @@
 import type { Route } from "next";
 
 /** Where a signed-in user lands when no valid return path was requested. */
-export const DEFAULT_AFTER_SIGN_IN = "/dashboard";
+export const DEFAULT_AFTER_SIGN_IN = "/account";
 
 export const SIGN_IN_PATH = "/login";
 
@@ -31,7 +31,7 @@ export function isSafeRedirectPath(value: unknown): value is string {
 	return true;
 }
 
-/** The requested path when it is safe, otherwise the dashboard. */
+/** The requested path when it is safe, otherwise the account page. */
 export function safeRedirectPath(value: unknown): Route {
 	return (isSafeRedirectPath(value) ? value : DEFAULT_AFTER_SIGN_IN) as Route;
 }

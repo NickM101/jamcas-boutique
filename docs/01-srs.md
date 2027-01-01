@@ -54,7 +54,7 @@ Support at least pending (if confirmation workflow is enabled), confirmed, ready
 
 ### FR-09 Online sales
 
-Customers shall create a cart, check out, select collection branch, and pay using supported payment methods. Delivery management is outside MVP scope. Prices and discounts shall be snapshotted on sale items.
+Customers shall create a cart, check out, and pay using supported payment methods; orders are collected at the boutique. Delivery management is outside MVP scope. Prices and discounts shall be snapshotted on sale items.
 
 ### FR-10 POS / walk-in sales
 

@@ -120,10 +120,6 @@ export function CustomerReturnDialog({
 
 					<dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
 						<div>
-							<dt className="text-muted-foreground text-xs">Branch</dt>
-							<dd>{detail.branch.name}</dd>
-						</div>
-						<div>
 							<dt className="text-muted-foreground text-xs">Sale</dt>
 							<dd className="font-mono text-xs">{detail.sale.reference}</dd>
 						</div>

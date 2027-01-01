@@ -6,11 +6,14 @@ import {
 	EmptyContent,
 	EmptyDescription,
 	EmptyHeader,
+	EmptyMedia,
 	EmptyTitle,
 } from "@jamcas-boutique/ui/components/empty";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import Link from "next/link";
 import { useState } from "react";
+
+import { EmptyIllustration } from "@/components/store/empty-illustration";
 
 import { CustomerReturnDialog } from "./customer-return-dialog";
 import { getReturnErrorMessage } from "./errors";
@@ -64,9 +67,12 @@ export function AccountReturns() {
 		return (
 			<Empty className="border">
 				<EmptyHeader>
+					<EmptyMedia>
+						<EmptyIllustration kind="returns" />
+					</EmptyMedia>
 					<EmptyTitle>No returns yet</EmptyTitle>
 					<EmptyDescription>
-						Open a completed order and choose “Return or exchange” to start a
+						Open a completed purchase and choose “Return or exchange” to start a
 						return.
 					</EmptyDescription>
 				</EmptyHeader>
@@ -75,7 +81,7 @@ export function AccountReturns() {
 						href="/account/orders"
 						className="border-border hover:bg-muted inline-flex min-h-11 items-center border px-4 text-sm font-medium"
 					>
-						View my orders
+						View my purchases
 					</Link>
 				</EmptyContent>
 			</Empty>
@@ -100,7 +106,7 @@ export function AccountReturns() {
 										{summary.reference}
 									</h2>
 									<p className="text-muted-foreground text-xs">
-										Sale {summary.saleReference} · {summary.branchName}
+										Sale {summary.saleReference}
 									</p>
 									<p className="text-muted-foreground text-xs">
 										Requested {formatReturnDateTime(summary.createdAt)}

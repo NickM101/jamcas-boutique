@@ -2,7 +2,7 @@ import { OccasionIndex } from "@/features/catalogue/occasion-index";
 
 export default function OccasionsPage() {
 	return (
-		<main className="mx-auto w-full max-w-6xl px-4 py-6">
+		<main className="mx-auto w-full max-w-[1600px] px-4 py-6">
 			<header className="mb-6 space-y-2">
 				<p className="text-muted-foreground text-xs tracking-widest uppercase">
 					Shop by occasion

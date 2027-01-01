@@ -1,4 +1,4 @@
-import type { SaleStatus } from "./types";
+import type { SaleDetail, SaleStatus } from "./types";
 
 export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
 	PENDING_PAYMENT: "Awaiting payment",
@@ -16,6 +16,22 @@ export const SALE_STATUS_STYLES: Record<SaleStatus, string> = {
 		"border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300",
 	CANCELLED: "border-border bg-muted text-muted-foreground",
 	EXPIRED: "border-border bg-muted text-muted-foreground",
+};
+
+type PaymentMethod = SaleDetail["payments"][number]["method"];
+type PaymentStatus = SaleDetail["payments"][number]["status"];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+	CASH: "Cash",
+	MPESA: "M-Pesa",
+	CARD: "Card",
+	LOYALTY: "Loyalty points",
+};
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+	PENDING: "Pending",
+	SUCCEEDED: "Succeeded",
+	FAILED: "Failed",
 };
 
 /** A sale can still be paid or cancelled only while payment is pending. */

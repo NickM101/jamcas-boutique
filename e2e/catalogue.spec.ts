@@ -1,31 +1,34 @@
 import { expect, test } from "@playwright/test";
 
-test("home lists seeded products", async ({ page }) => {
-	await page.goto("/");
+test("shop lists seeded products", async ({ page }) => {
+	await page.goto("/shop");
 
 	await expect(page.getByTestId("product-card").first()).toBeVisible();
 	await expect(
-		page.getByRole("link", { name: /Aurora Maxi Dress/ }),
+		page.getByRole("link", { name: "Aurora Maxi Dress", exact: true }),
 	).toBeVisible();
-	await expect(page.getByRole("link", { name: /Church Hat/ })).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "Church Hat", exact: true }),
+	).toBeVisible();
 });
 
-test("occasion filter narrows the listing and can be cleared", async ({
+test("occasion menu narrows the listing and can be cleared", async ({
 	page,
 }) => {
-	await page.goto("/");
+	await page.goto("/shop");
 	const cards = page.getByTestId("product-card");
 	await expect(cards.first()).toBeVisible();
 	const allProducts = await cards.count();
 
-	await page.getByRole("button", { name: "Wedding" }).click();
+	await page.getByRole("button", { name: "Occasion" }).click();
+	await page.getByRole("link", { name: "Weddings & Events" }).click();
 
 	await expect(page).toHaveURL(/occasion=wedding/);
 	// Seeded wedding pieces exist, and the filter still narrows the full list.
 	await expect(cards.first()).toBeVisible();
 	await expect(cards).not.toHaveCount(allProducts);
 
-	await page.getByRole("button", { name: "All occasions" }).click();
+	await page.getByRole("button", { name: "Clear all" }).click();
 
 	await expect(page).not.toHaveURL(/occasion=/);
 	await expect(cards).toHaveCount(allProducts);
@@ -35,13 +38,15 @@ test("search finds a product by style number", async ({ page }) => {
 	await page.goto("/");
 
 	await page
-		.getByRole("searchbox", { name: "Search the catalogue" })
+		.getByRole("searchbox", { name: "Search the collection" })
 		.fill("JB-AC-002");
-	await page.getByRole("button", { name: "Search" }).click();
+	await page.getByRole("button", { name: "Search", exact: true }).click();
 
 	await expect(page).toHaveURL(/search=JB-AC-002/);
 	await expect(page.getByTestId("product-card")).toHaveCount(1);
-	await expect(page.getByRole("link", { name: /Church Hat/ })).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: "Church Hat", exact: true }),
+	).toBeVisible();
 });
 
 test("variant price follows the selected size", async ({ page }) => {
@@ -57,9 +62,11 @@ test("variant price follows the selected size", async ({ page }) => {
 test("clicking a product opens the detail page with variants", async ({
 	page,
 }) => {
-	await page.goto("/");
+	await page.goto("/shop");
 
-	await page.getByRole("link", { name: /Aurora Maxi Dress/ }).click();
+	await page
+		.getByRole("link", { name: "Aurora Maxi Dress", exact: true })
+		.click();
 
 	await expect(page).toHaveURL(/\/products\/aurora-maxi-dress$/);
 	await expect(
@@ -70,6 +77,8 @@ test("clicking a product opens the detail page with variants", async ({
 			page.getByRole("button", { name: size, exact: true }),
 		).toBeVisible();
 	}
-	await expect(page.getByRole("combobox", { name: "Branch" })).toBeVisible();
-	await expect(page.getByText(/\d+ available at/)).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Measurements" }),
+	).toBeVisible();
+	await expect(page.getByText(/\d+ (left )?in stock\./)).toBeVisible();
 });

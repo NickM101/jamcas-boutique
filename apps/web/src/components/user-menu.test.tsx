@@ -25,6 +25,19 @@ describe("UserMenu", () => {
 		push.mockReset();
 	});
 
+	it("opens the account page from the account menu", async () => {
+		const user = userEvent.setup();
+		render(<UserMenu />);
+
+		await user.click(screen.getByRole("button", { name: "Amina" }));
+		await user.click(
+			await screen.findByRole("menuitem", { name: "My account" }),
+		);
+
+		expect(push).toHaveBeenCalledWith("/account");
+		expect(push).not.toHaveBeenCalledWith("/dashboard");
+	});
+
 	it("opens the loyalty page from the account menu", async () => {
 		const user = userEvent.setup();
 		render(<UserMenu />);

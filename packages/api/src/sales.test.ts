@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import type { branchSettings } from "@jamcas-boutique/db/schema/branches";
 import {
 	categories,
+	productImages,
 	products,
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
@@ -44,6 +45,7 @@ import {
 	createOnlineCheckout,
 	createPosSale,
 	expireOnlineSales,
+	getSale,
 } from "./services/sales";
 import {
 	createBranch,
@@ -1030,5 +1032,42 @@ describe("authorization", () => {
 				items: [{ variantId: fixture.variant.id, quantity: 1 }],
 			}),
 		).rejects.toThrow("Authentication required");
+	});
+
+	test("sale detail carries the product slug and primary image per item", async () => {
+		const fixture = await branchFixture();
+		await db.insert(productImages).values([
+			{
+				productId: fixture.product.id,
+				publicId: `img-${randomUUID()}`,
+				secureUrl: "https://example.test/first.jpg",
+				altText: "First",
+				sortOrder: 0,
+				isPrimary: false,
+			},
+			{
+				productId: fixture.product.id,
+				publicId: `img-${randomUUID()}`,
+				secureUrl: "https://example.test/primary.jpg",
+				altText: "Primary",
+				sortOrder: 1,
+				isPrimary: true,
+			},
+		]);
+
+		const sale = await createPosSale(db, posInput(fixture));
+		const detail = await getSale(db, sale.id);
+		expect(detail.items).toHaveLength(1);
+		expect(detail.items[0]?.productSlug).toBe(fixture.product.slug);
+		expect(detail.items[0]?.image).toEqual({
+			secureUrl: "https://example.test/primary.jpg",
+			altText: "Primary",
+		});
+
+		const bare = await branchFixture();
+		const bareSale = await createPosSale(db, posInput(bare));
+		const bareDetail = await getSale(db, bareSale.id);
+		expect(bareDetail.items[0]?.image).toBeNull();
+		expect(bareDetail.items[0]?.productSlug).toBe(bare.product.slug);
 	});
 });

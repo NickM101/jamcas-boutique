@@ -12,6 +12,7 @@ import { Input } from "@jamcas-boutique/ui/components/input";
 import { Label } from "@jamcas-boutique/ui/components/label";
 import { Skeleton } from "@jamcas-boutique/ui/components/skeleton";
 import { Textarea } from "@jamcas-boutique/ui/components/textarea";
+import { Minus, Plus, Shirt } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ import { useCart } from "./cart-context";
 import { rememberCheckoutAttempt } from "./checkout-session";
 import { getCheckoutErrorMessage, isUnauthorizedError } from "./errors";
 import { formatMoneyMinor, formatVariant } from "./format";
+import type { CartItem } from "./types";
 import {
 	useAccountProfile,
 	useCheckoutBranches,
@@ -40,6 +42,53 @@ type FormErrors = {
 	phone?: string;
 };
 
+/** Numbered section heading for the checkout form, matching the bag's editorial style. */
+function FormSectionHeading({
+	index,
+	id,
+	children,
+}: {
+	index: string;
+	id: string;
+	children: string;
+}) {
+	return (
+		<div className="flex items-baseline gap-3">
+			<span
+				aria-hidden="true"
+				className="text-muted-foreground text-xs font-semibold tracking-widest"
+			>
+				{index}
+			</span>
+			<h2 id={id} className="text-sm font-bold tracking-wide uppercase">
+				{children}
+			</h2>
+		</div>
+	);
+}
+
+/** Small product photo in the summary; decorative because the name sits beside it. */
+function SummaryThumb({ item }: { item: CartItem }) {
+	if (item.imageUrl) {
+		return (
+			// biome-ignore lint/performance/noImgElement: catalogue images are served from the API/CDN, not the Next image pipeline.
+			<img
+				src={item.imageUrl}
+				alt=""
+				className="bg-muted aspect-3/4 w-12 shrink-0 object-cover"
+			/>
+		);
+	}
+	return (
+		<span
+			aria-hidden="true"
+			className="bg-muted text-muted-foreground grid aspect-3/4 w-12 shrink-0 place-items-center"
+		>
+			<Shirt className="size-5" />
+		</span>
+	);
+}
+
 /**
  * Online checkout for a signed-in customer.
  *
@@ -53,7 +102,6 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 	const profile = useAccountProfile();
 	const checkout = useCreateCheckout();
 
-	const [branchId, setBranchId] = useState<string>();
 	const [fullName, setFullName] = useState<string>();
 	const [phone, setPhone] = useState<string>();
 	const [notes, setNotes] = useState("");
@@ -131,17 +179,26 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 		});
 	}, [cart.subtotalMinor, loyaltyBalance, loyaltyRule]);
 
-	const selectedBranchId = branchId ?? branches.data?.[0]?.id ?? "";
+	const selectedBranchId = branches.data?.[0]?.id ?? "";
 	const nameValue =
 		fullName ?? profile.data?.customerProfile?.fullName ?? defaultName ?? "";
 	const phoneValue = phone ?? profile.data?.customerProfile?.phone ?? "";
 
 	if (!cart.hydrated) {
 		return (
-			<div className="space-y-2" role="status" aria-busy="true">
+			<div role="status" aria-busy="true">
 				<span className="sr-only">Loading checkout</span>
-				<Skeleton className="h-40 w-full" />
-				<Skeleton className="h-40 w-full" />
+				<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
+					<div className="space-y-6">
+						<Skeleton className="h-7 w-40 rounded-none" />
+						<div className="grid gap-4 sm:grid-cols-2">
+							<Skeleton className="h-12 w-full rounded-none" />
+							<Skeleton className="h-12 w-full rounded-none" />
+						</div>
+						<Skeleton className="h-28 w-full rounded-none" />
+					</div>
+					<Skeleton className="h-72 w-full rounded-none" />
+				</div>
 			</div>
 		);
 	}
@@ -173,7 +230,7 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 		const phoneDigits = trimmedPhone.replace(/\D/g, "");
 
 		if (!selectedBranchId) {
-			errors.branch = "Choose a branch for collection.";
+			errors.branch = "The boutique is not reachable right now. Try again.";
 		}
 		if (!trimmedName) {
 			errors.fullName = "Enter your full name.";
@@ -220,284 +277,305 @@ export function CheckoutScreen({ defaultName }: { defaultName?: string }) {
 	}
 
 	return (
-		<form
-			onSubmit={handleSubmit}
-			aria-label="Checkout"
-			className="space-y-6"
-			noValidate
-		>
-			<section aria-labelledby="checkout-branch-heading" className="space-y-3">
-				<h2 id="checkout-branch-heading" className="text-base font-semibold">
-					Collection branch
-				</h2>
-				{branches.isPending ? (
-					<Skeleton className="h-11 w-full" />
-				) : branches.isError ? (
-					<div
-						role="alert"
-						className="border-destructive/40 bg-destructive/5 space-y-2 border p-3 text-sm"
+		<form onSubmit={handleSubmit} aria-label="Checkout" noValidate>
+			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+				<div className="w-full max-w-2xl min-w-0 space-y-8">
+					<section
+						aria-labelledby="checkout-contact-heading"
+						className="space-y-3"
 					>
-						<p>We couldn’t load the branches.</p>
-						<p className="text-muted-foreground">{branches.error.message}</p>
-						<Button
-							type="button"
-							variant="outline"
-							className="min-h-11"
-							onClick={() => branches.refetch()}
-						>
-							Try again
-						</Button>
-					</div>
-				) : (
-					<>
-						<Label htmlFor="checkout-branch">Branch</Label>
-						<select
-							id="checkout-branch"
-							value={selectedBranchId}
-							onChange={(event) => setBranchId(event.target.value)}
-							aria-invalid={Boolean(formErrors.branch)}
-							aria-describedby={
-								formErrors.branch ? "checkout-branch-error" : undefined
-							}
-							className="border-input bg-background focus-visible:ring-ring h-11 w-full border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-						>
-							<option value="">Choose a branch</option>
-							{branches.data?.map((branch) => (
-								<option key={branch.id} value={branch.id}>
-									{branch.name}
-								</option>
-							))}
-						</select>
-						{formErrors.branch ? (
-							<p
-								id="checkout-branch-error"
-								className="text-destructive text-sm"
-							>
-								{formErrors.branch}
-							</p>
-						) : null}
-					</>
-				)}
-			</section>
-
-			<section aria-labelledby="checkout-contact-heading" className="space-y-3">
-				<h2 id="checkout-contact-heading" className="text-base font-semibold">
-					Contact details
-				</h2>
-				<p className="text-muted-foreground text-xs">
-					We use these only to prepare your order for collection.
-				</p>
-
-				<div className="space-y-2">
-					<Label htmlFor="checkout-full-name">Full name</Label>
-					<Input
-						id="checkout-full-name"
-						name="name"
-						autoComplete="name"
-						maxLength={200}
-						value={nameValue}
-						onChange={(event) => setFullName(event.target.value)}
-						aria-invalid={Boolean(formErrors.fullName)}
-						aria-describedby={
-							formErrors.fullName ? "checkout-full-name-error" : undefined
-						}
-						className="h-11"
-					/>
-					{formErrors.fullName ? (
-						<p
-							id="checkout-full-name-error"
-							className="text-destructive text-sm"
-						>
-							{formErrors.fullName}
+						<FormSectionHeading index="01" id="checkout-contact-heading">
+							Contact details
+						</FormSectionHeading>
+						<p className="text-muted-foreground text-sm">
+							We use these only to prepare your order for collection at the
+							boutique.
 						</p>
-					) : null}
-				</div>
 
-				<div className="space-y-2">
-					<Label htmlFor="checkout-phone">Phone</Label>
-					<Input
-						id="checkout-phone"
-						name="phone"
-						type="tel"
-						inputMode="tel"
-						autoComplete="tel"
-						maxLength={30}
-						value={phoneValue}
-						onChange={(event) => setPhone(event.target.value)}
-						aria-invalid={Boolean(formErrors.phone)}
-						aria-describedby={
-							formErrors.phone ? "checkout-phone-error" : undefined
-						}
-						className="h-11"
-					/>
-					{formErrors.phone ? (
-						<p id="checkout-phone-error" className="text-destructive text-sm">
-							{formErrors.phone}
-						</p>
-					) : null}
-				</div>
-			</section>
-
-			<section aria-labelledby="checkout-summary-heading" className="space-y-3">
-				<h2 id="checkout-summary-heading" className="text-base font-semibold">
-					Order summary
-				</h2>
-				<ul className="space-y-2">
-					{cart.items.map((item) => (
-						<li
-							key={item.variantId}
-							className="flex flex-wrap items-start justify-between gap-2 text-sm"
-						>
-							<div>
-								<p className="font-medium">{item.productName}</p>
-								<p className="text-muted-foreground text-xs">
-									{formatVariant(item.size, item.colour)} · Qty {item.quantity}
-								</p>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<div className="space-y-2">
+								<Label htmlFor="checkout-full-name">Full name</Label>
+								<Input
+									id="checkout-full-name"
+									name="name"
+									autoComplete="name"
+									maxLength={200}
+									value={nameValue}
+									onChange={(event) => setFullName(event.target.value)}
+									aria-invalid={Boolean(formErrors.fullName)}
+									aria-describedby={
+										formErrors.fullName ? "checkout-full-name-error" : undefined
+									}
+									className="h-12 rounded-none"
+								/>
+								{formErrors.fullName ? (
+									<p
+										id="checkout-full-name-error"
+										className="text-destructive text-sm"
+									>
+										{formErrors.fullName}
+									</p>
+								) : null}
 							</div>
-							<p>{formatMoneyMinor(item.unitPriceMinor * item.quantity)}</p>
-						</li>
-					))}
-				</ul>
-				<div className="flex items-center justify-between border-t pt-2 text-sm">
-					<span className="text-muted-foreground">Merchandise total</span>
-					<span>{formatMoneyMinor(cart.subtotalMinor)}</span>
-				</div>
-				{appliedPoints > 0 ? (
-					<div className="flex items-center justify-between text-sm">
-						<span className="text-muted-foreground">
-							Loyalty points ({formatPoints(appliedPoints)} pts)
-						</span>
-						<span>-{formatMoneyMinor(appliedValueMinor)}</span>
-					</div>
-				) : null}
-				<div className="flex items-center justify-between text-sm">
-					<span className="text-muted-foreground">Amount payable</span>
-					<span className="text-base font-semibold">
-						{formatMoneyMinor(payableMinor)}
-					</span>
-				</div>
-				<Link
-					href="/cart"
-					className={buttonVariants({ variant: "ghost", size: "sm" })}
-				>
-					Edit bag
-				</Link>
-			</section>
 
-			{showLoyalty && loyaltyRule ? (
-				<section
-					aria-labelledby="checkout-loyalty-heading"
-					className="space-y-3"
-				>
-					<h2 id="checkout-loyalty-heading" className="text-base font-semibold">
-						Use loyalty points
-					</h2>
-					<div className="flex flex-wrap items-baseline justify-between gap-2">
-						<Label htmlFor="checkout-loyalty-points">Points to use</Label>
-						<span className="text-muted-foreground text-xs">
-							Balance {formatPoints(loyaltyBalance)} points
-						</span>
-					</div>
-					<div className="flex flex-wrap gap-2">
-						<Input
-							id="checkout-loyalty-points"
-							inputMode="numeric"
-							placeholder="0"
-							value={loyaltyPointsText}
-							onChange={(event) => setLoyaltyPointsText(event.target.value)}
-							aria-invalid={Boolean(loyaltyError)}
-							aria-describedby={
-								loyaltyError ? "checkout-loyalty-error" : undefined
-							}
-							className="h-11 flex-1"
+							<div className="space-y-2">
+								<Label htmlFor="checkout-phone">Phone</Label>
+								<Input
+									id="checkout-phone"
+									name="phone"
+									type="tel"
+									inputMode="tel"
+									autoComplete="tel"
+									maxLength={30}
+									value={phoneValue}
+									onChange={(event) => setPhone(event.target.value)}
+									aria-invalid={Boolean(formErrors.phone)}
+									aria-describedby={
+										formErrors.phone ? "checkout-phone-error" : undefined
+									}
+									className="h-12 rounded-none"
+								/>
+								{formErrors.phone ? (
+									<p
+										id="checkout-phone-error"
+										className="text-destructive text-sm"
+									>
+										{formErrors.phone}
+									</p>
+								) : null}
+							</div>
+						</div>
+					</section>
+
+					{showLoyalty && loyaltyRule ? (
+						<section
+							aria-labelledby="checkout-loyalty-heading"
+							className="space-y-3"
+						>
+							<FormSectionHeading index="02" id="checkout-loyalty-heading">
+								Use loyalty points
+							</FormSectionHeading>
+							<div className="flex flex-wrap items-baseline justify-between gap-2">
+								<Label htmlFor="checkout-loyalty-points">Points to use</Label>
+								<span className="text-muted-foreground text-xs">
+									Balance {formatPoints(loyaltyBalance)} points
+								</span>
+							</div>
+							<div className="flex flex-wrap gap-2">
+								<Input
+									id="checkout-loyalty-points"
+									inputMode="numeric"
+									placeholder="0"
+									value={loyaltyPointsText}
+									onChange={(event) => setLoyaltyPointsText(event.target.value)}
+									aria-invalid={Boolean(loyaltyError)}
+									aria-describedby={
+										loyaltyError ? "checkout-loyalty-error" : undefined
+									}
+									className="h-12 min-w-0 flex-1 rounded-none"
+								/>
+								<Button
+									type="button"
+									variant="outline"
+									className="min-h-12 rounded-none"
+									disabled={maxPoints <= 0}
+									onClick={() => setLoyaltyPointsText(String(maxPoints))}
+								>
+									Use max
+								</Button>
+							</div>
+							{parsedLoyaltyPoints !== null &&
+							parsedLoyaltyPoints > 0 &&
+							redemption.data ? (
+								<p className="text-sm" aria-live="polite">
+									{formatPoints(parsedLoyaltyPoints)} points ={" "}
+									{formatMoneyMinor(redemption.data.valueMinor)} off
+								</p>
+							) : null}
+							<p className="text-muted-foreground text-xs">
+								Up to {formatPoints(maxPoints)} points · minimum{" "}
+								{formatPoints(loyaltyRule.minRedeemPoints)} points
+							</p>
+							{loyaltyCheckPending ? (
+								<p role="status" className="text-muted-foreground text-sm">
+									Checking your points…
+								</p>
+							) : null}
+							{loyaltyError ? (
+								<p
+									id="checkout-loyalty-error"
+									role="alert"
+									className="text-destructive text-sm"
+								>
+									{loyaltyError}
+								</p>
+							) : null}
+						</section>
+					) : null}
+
+					<section
+						aria-labelledby="checkout-notes-heading"
+						className="space-y-3"
+					>
+						<FormSectionHeading
+							index={showLoyalty ? "03" : "02"}
+							id="checkout-notes-heading"
+						>
+							Notes (optional)
+						</FormSectionHeading>
+						<Label htmlFor="checkout-notes" className="sr-only">
+							Order notes
+						</Label>
+						<Textarea
+							id="checkout-notes"
+							name="notes"
+							maxLength={1000}
+							value={notes}
+							onChange={(event) => setNotes(event.target.value)}
+							placeholder="Anything we should know before you collect?"
+							className="rounded-none"
 						/>
-						<Button
-							type="button"
-							variant="outline"
-							className="min-h-11"
-							disabled={maxPoints <= 0}
-							onClick={() => setLoyaltyPointsText(String(maxPoints))}
-						>
-							Use max
-						</Button>
-					</div>
-					{parsedLoyaltyPoints !== null &&
-					parsedLoyaltyPoints > 0 &&
-					redemption.data ? (
-						<p className="text-sm" aria-live="polite">
-							{formatPoints(parsedLoyaltyPoints)} points ={" "}
-							{formatMoneyMinor(redemption.data.valueMinor)} off
-						</p>
-					) : null}
-					<p className="text-muted-foreground text-xs">
-						Up to {formatPoints(maxPoints)} points · minimum{" "}
-						{formatPoints(loyaltyRule.minRedeemPoints)} points
-					</p>
-					{loyaltyCheckPending ? (
-						<p role="status" className="text-muted-foreground text-sm">
-							Checking your points…
-						</p>
-					) : null}
-					{loyaltyError ? (
-						<p
-							id="checkout-loyalty-error"
-							role="alert"
-							className="text-destructive text-sm"
-						>
-							{loyaltyError}
-						</p>
-					) : null}
-				</section>
-			) : null}
-
-			<section aria-labelledby="checkout-notes-heading" className="space-y-2">
-				<h2 id="checkout-notes-heading" className="text-base font-semibold">
-					Notes{" "}
-					<span className="text-muted-foreground font-normal">(optional)</span>
-				</h2>
-				<Label htmlFor="checkout-notes" className="sr-only">
-					Order notes
-				</Label>
-				<Textarea
-					id="checkout-notes"
-					name="notes"
-					maxLength={1000}
-					value={notes}
-					onChange={(event) => setNotes(event.target.value)}
-					placeholder="Anything we should know before you collect?"
-				/>
-			</section>
-
-			{checkout.error ? (
-				<div
-					role="alert"
-					className="border-destructive/40 bg-destructive/5 space-y-2 border p-3 text-sm"
-				>
-					<p>{getCheckoutErrorMessage(checkout.error)}</p>
-					{isUnauthorizedError(checkout.error) ? (
-						<Link
-							href="/login"
-							className={buttonVariants({ variant: "outline", size: "sm" })}
-						>
-							Sign in
-						</Link>
-					) : null}
+					</section>
 				</div>
-			) : null}
 
-			<div className="space-y-2">
-				<Button
-					type="submit"
-					size="lg"
-					className="min-h-11 w-full"
-					disabled={checkout.isPending}
+				<aside
+					aria-labelledby="checkout-summary-heading"
+					className="space-y-5 self-start lg:sticky lg:top-24"
 				>
-					{checkout.isPending ? "Placing order…" : "Place order"}
-				</Button>
-				<p className="text-muted-foreground text-xs">
-					You will be redirected to the payment provider if online payment is
-					configured. We never collect card details on this site.
-				</p>
+					<div className="flex items-baseline justify-between gap-4">
+						<h2
+							id="checkout-summary-heading"
+							className="text-sm font-bold tracking-wide uppercase"
+						>
+							Order summary
+						</h2>
+						<Link
+							href="/cart"
+							className={buttonVariants({
+								variant: "ghost",
+								size: "sm",
+								className: "text-muted-foreground min-h-11 hover:underline",
+							})}
+						>
+							Edit bag
+						</Link>
+					</div>
+
+					<ul className="max-h-80 scrollbar-thin space-y-4 overflow-y-auto overscroll-contain pr-2">
+						{cart.items.map((item) => (
+							<li key={item.variantId} className="flex gap-3 text-sm">
+								<SummaryThumb item={item} />
+								<div className="min-w-0 flex-1">
+									<p className="leading-snug font-medium">{item.productName}</p>
+									<p className="text-muted-foreground mt-0.5 text-xs">
+										{formatVariant(item.size, item.colour)}
+									</p>
+									<div className="mt-1 flex items-center">
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="hover:bg-muted -ml-2 size-11 rounded-full"
+											aria-label={`Decrease quantity of ${item.productName}`}
+											disabled={item.quantity <= 1}
+											onClick={() =>
+												cart.updateQuantity(item.variantId, item.quantity - 1)
+											}
+										>
+											<Minus aria-hidden="true" className="size-4" />
+										</Button>
+										<output
+											aria-label={`Quantity of ${item.productName}`}
+											className="min-w-6 text-center text-sm"
+										>
+											{item.quantity}
+										</output>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="hover:bg-muted size-11 rounded-full"
+											aria-label={`Increase quantity of ${item.productName}`}
+											onClick={() =>
+												cart.updateQuantity(item.variantId, item.quantity + 1)
+											}
+										>
+											<Plus aria-hidden="true" className="size-4" />
+										</Button>
+									</div>
+								</div>
+								<p className="shrink-0 font-medium">
+									{formatMoneyMinor(item.unitPriceMinor * item.quantity)}
+								</p>
+							</li>
+						))}
+					</ul>
+
+					<div className="space-y-2 border-t pt-4 text-sm">
+						<div className="flex items-center justify-between">
+							<span className="text-muted-foreground">Merchandise total</span>
+							<span>{formatMoneyMinor(cart.subtotalMinor)}</span>
+						</div>
+						{appliedPoints > 0 ? (
+							<div className="flex items-center justify-between">
+								<span className="text-muted-foreground">
+									Loyalty points ({formatPoints(appliedPoints)} pts)
+								</span>
+								<span>-{formatMoneyMinor(appliedValueMinor)}</span>
+							</div>
+						) : null}
+						<div className="flex items-center justify-between">
+							<span className="text-muted-foreground">Collection</span>
+							<span className="text-muted-foreground">At the boutique</span>
+						</div>
+						<div className="flex items-center justify-between border-t pt-2">
+							<span className="font-bold tracking-wide uppercase">
+								Amount payable
+							</span>
+							<span className="text-base font-bold">
+								{formatMoneyMinor(payableMinor)}
+							</span>
+						</div>
+					</div>
+
+					{checkout.error ? (
+						<div
+							role="alert"
+							className="border-destructive/40 bg-destructive/5 space-y-2 border p-3 text-sm"
+						>
+							<p>{getCheckoutErrorMessage(checkout.error)}</p>
+							{isUnauthorizedError(checkout.error) ? (
+								<Link
+									href="/login"
+									className={buttonVariants({ variant: "outline", size: "sm" })}
+								>
+									Sign in
+								</Link>
+							) : null}
+						</div>
+					) : null}
+
+					{formErrors.branch ? (
+						<p role="alert" className="text-destructive text-sm">
+							{formErrors.branch}
+						</p>
+					) : null}
+
+					<div className="space-y-2">
+						<Button
+							type="submit"
+							size="lg"
+							className="min-h-12 w-full rounded-none tracking-wide uppercase"
+							disabled={checkout.isPending}
+						>
+							{checkout.isPending ? "Placing order…" : "Place order"}
+						</Button>
+						<p className="text-muted-foreground text-xs">
+							You will be redirected to the payment provider if online payment
+							is configured. We never collect card details on this site.
+						</p>
+					</div>
+				</aside>
 			</div>
 		</form>
 	);

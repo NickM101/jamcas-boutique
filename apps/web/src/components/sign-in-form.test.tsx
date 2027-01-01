@@ -73,7 +73,7 @@ describe("SignInForm", () => {
 		);
 	});
 
-	it("falls back to the dashboard for an absolute redirect target", async () => {
+	it("falls back to the account page for an absolute redirect target", async () => {
 		render(
 			<SignInForm
 				redirectTo="https://evil.example"
@@ -83,17 +83,17 @@ describe("SignInForm", () => {
 
 		await submitCredentials();
 
-		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/dashboard"));
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/account"));
 		expect(mocks.push).not.toHaveBeenCalledWith("https://evil.example");
 	});
 
-	it("falls back to the dashboard for a protocol-relative target", async () => {
+	it("falls back to the account page for a protocol-relative target", async () => {
 		render(
 			<SignInForm redirectTo="//evil.example" onSwitchToSignUp={() => {}} />,
 		);
 
 		await submitCredentials();
 
-		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/dashboard"));
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/account"));
 	});
 });

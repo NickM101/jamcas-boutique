@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatMoneyMinor, formatSaleDateTime, formatVariant } from "./format";
+import {
+	formatMoneyMinor,
+	formatSaleDateTime,
+	formatSaleMonth,
+	formatVariant,
+} from "./format";
 
 describe("checkout formatting", () => {
 	it("formats integer minor units as KES", () => {
@@ -13,6 +18,13 @@ describe("checkout formatting", () => {
 		expect(formatMoneyMinor(null)).toBe("Price unavailable");
 		expect(formatMoneyMinor(undefined)).toBe("Price unavailable");
 		expect(formatMoneyMinor(Number.NaN)).toBe("Price unavailable");
+	});
+
+	it("formats the month and year for grouping, tolerating bad values", () => {
+		expect(formatSaleMonth("2026-12-14T06:00:00.000Z")).toBe("December 2026");
+		expect(formatSaleMonth("2026-11-02T06:00:00.000Z")).toBe("November 2026");
+		expect(formatSaleMonth(null)).toBe("Date unavailable");
+		expect(formatSaleMonth("not-a-date")).toBe("Date unavailable");
 	});
 
 	it("labels a variant with size and colour", () => {

@@ -1,0 +1,272 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2fb4f74c-6885-4c97-9154-72cbd3551672",
+  "prevIds": [
+    "d2f93cb0-2604-4b4e-a9ce-efe9107872cf"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_notification_requests"
+      ],
+      "writes": [
+        "s|tbl|public.stock_notification_requests",
+        "n|tbl|public.stock_notification_requests",
+        "e|tbl|public.stock_notification_requests",
+        "n|rel|public.stock_notification_requests",
+        "n|type|public.stock_notification_requests",
+        "n|rel|public.stock_notification_requests_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "stock_notification_requests",
+        "stock_notification_requests_product_size_phone_key"
+      ],
+      "writes": [
+        "s|idx|public.stock_notification_requests_product_size_phone_key",
+        "n|idx|public.stock_notification_requests_product_size_phone_key",
+        "e|idx|public.stock_notification_requests_product_size_phone_key",
+        "n|rel|public.stock_notification_requests_product_size_phone_key"
+      ],
+      "reads": [
+        "n|tbl|public.stock_notification_requests",
+        "n|sch|public",
+        "n|col|public.stock_notification_requests.product_id",
+        "n|col|public.stock_notification_requests.size",
+        "n|col|public.stock_notification_requests.phone"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "stock_notification_requests"
+      ],
+      "writes": [
+        "s|fk|public.stock_notification_requests.stock_notification_requests_product_id_products_id_fkey",
+        "n|fk|public.stock_notification_requests.stock_notification_requests_product_id_products_id_fkey",
+        "e|fk|public.stock_notification_requests.stock_notification_requests_product_id_products_id_fkey",
+        "n|con|public.stock_notification_requests.stock_notification_requests_product_id_products_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stock_notification_requests",
+        "n|sch|public",
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|col|public.stock_notification_requests.product_id",
+        "n|col|public.products.id",
+        "e|uniqueness|public.products.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "stock_notification_requests",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "product_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "size",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "phone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "stock_notification_requests_product_size_phone_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "product_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "size",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "phone",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "stock_notification_requests_product_id_products_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "stock_notification_requests_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "stock_notification_requests_size_check",
+        "value": "char_length(\"size\") between 1 and 20",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stock_notification_requests",
+        "name": "stock_notification_requests_phone_check",
+        "value": "\"phone\" ~ '^\\+?[0-9]{7,15}$'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

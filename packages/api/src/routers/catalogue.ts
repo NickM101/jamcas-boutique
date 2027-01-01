@@ -9,6 +9,8 @@ const listProductsInput = z.object({
 	categorySlug: z.string().trim().min(1).max(100).optional(),
 	search: z.string().trim().min(1).max(100).optional(),
 	branchId: z.uuid().optional(),
+	sort: z.enum(catalogue.PRODUCT_SORTS).optional(),
+	limit: z.number().int().min(1).max(48).optional(),
 });
 
 const getProductInput = z

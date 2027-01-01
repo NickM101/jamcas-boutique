@@ -83,14 +83,15 @@ async function buyOnline(page: Page, phone: string): Promise<string> {
 
 	await page.goto(PRODUCT_PATH);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
-	await page.getByLabel("Branch").selectOption({ label: MAIN_BRANCH });
 
 	await page.getByRole("button", { name: "Add to bag" }).click();
 	await page.getByRole("link", { name: "View bag" }).click();
 	await expect(page).toHaveURL(/\/cart$/);
-	await expect(page.getByText("1 item in your bag")).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Shopping bag (1)" }),
+	).toBeVisible();
 
-	await page.getByRole("link", { name: "Go to checkout" }).click();
+	await page.getByRole("link", { name: "Checkout" }).click();
 	await expect(page).toHaveURL(/\/checkout$/);
 	await page
 		.getByLabel("Branch", { exact: true })

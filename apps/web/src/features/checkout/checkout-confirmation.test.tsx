@@ -41,9 +41,15 @@ const baseSale = {
 	id: "s1",
 	reference: "SALE-20261214-ABCD1234",
 	status: "PENDING_PAYMENT",
+	channel: "ONLINE",
 	createdAt: "2026-12-14T06:00:00.000Z",
+	completedAt: null,
 	expiresAt: "2026-12-14T07:00:00.000Z",
+	subtotalMinor: 850_000,
+	discountMinor: 0,
 	totalMinor: 850_000,
+	amountPaidMinor: 0,
+	balanceDueMinor: 850_000,
 	loyaltyPointsRequested: 0,
 	loyaltyValueMinor: 0,
 	payments: [],
@@ -57,6 +63,11 @@ const baseSale = {
 			quantity: 1,
 			skuSnapshot: "JB-DR-001-S-EMR",
 			lineTotalMinor: 850_000,
+			productSlug: "aurora-maxi-dress",
+			image: {
+				secureUrl: "https://example.test/aurora.jpg",
+				altText: "Emerald Aurora dress",
+			},
 		},
 	],
 };
@@ -102,7 +113,10 @@ describe("CheckoutConfirmation", () => {
 
 		render(<CheckoutConfirmation reference="SALE-UNKNOWN" />);
 
-		expect(screen.getByText("Order not found")).toBeInTheDocument();
+		expect(screen.getByText("Purchase not found")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "View my purchases" }),
+		).toHaveAttribute("href", "/account/orders");
 	});
 
 	it("offers the clearly-labelled mock payment for a pending order", async () => {
@@ -139,7 +153,7 @@ describe("CheckoutConfirmation", () => {
 		const user = userEvent.setup();
 		render(<CheckoutConfirmation reference={baseSale.reference} />);
 
-		await user.click(screen.getByRole("button", { name: "Cancel order" }));
+		await user.click(screen.getByRole("button", { name: "Cancel purchase" }));
 		await user.click(
 			screen.getByRole("button", { name: "Confirm cancellation" }),
 		);
@@ -163,7 +177,20 @@ describe("CheckoutConfirmation", () => {
 			screen.getByRole("heading", { name: "Payment received" }),
 		).toBeInTheDocument();
 		expect(screen.getByText(/Collect at:/)).toBeInTheDocument();
-		expect(screen.getAllByText(/Chuka Main/).length).toBeGreaterThan(0);
+		expect(
+			screen.getAllByText(/Jamcas Boutique, Chuka/).length,
+		).toBeGreaterThan(0);
+		expect(screen.queryByText(/Chuka Main/)).not.toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "My purchases" })).toHaveAttribute(
+			"href",
+			"/account/orders",
+		);
+		expect(
+			screen.getByRole("heading", { name: "Summary" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { name: "Collecting your purchase" }),
+		).toBeInTheDocument();
 	});
 
 	it("explains an expired order and links back to the catalogue", () => {
@@ -176,7 +203,7 @@ describe("CheckoutConfirmation", () => {
 		render(<CheckoutConfirmation reference={baseSale.reference} />);
 
 		expect(
-			screen.getByRole("heading", { name: "This order expired" }),
+			screen.getByRole("heading", { name: "This purchase expired" }),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("link", { name: "Back to the catalogue" }),
@@ -206,8 +233,22 @@ describe("CheckoutConfirmation", () => {
 				loyaltyPointsRequested: 200,
 				loyaltyValueMinor: 20_000,
 				payments: [
-					{ id: "p1", method: "LOYALTY", amountMinor: 20_000 },
-					{ id: "p2", method: "CARD", amountMinor: 830_000 },
+					{
+						id: "p1",
+						method: "LOYALTY",
+						amountMinor: 20_000,
+						status: "SUCCEEDED",
+						paidAt: "2026-12-14T06:05:00.000Z",
+						createdAt: "2026-12-14T06:05:00.000Z",
+					},
+					{
+						id: "p2",
+						method: "CARD",
+						amountMinor: 830_000,
+						status: "SUCCEEDED",
+						paidAt: "2026-12-14T06:06:00.000Z",
+						createdAt: "2026-12-14T06:06:00.000Z",
+					},
 				],
 			},
 		});
@@ -216,7 +257,111 @@ describe("CheckoutConfirmation", () => {
 
 		expect(screen.getByText("Loyalty points (200 pts)")).toBeInTheDocument();
 		expect(screen.getByText("-KES 200")).toBeInTheDocument();
-		expect(screen.getByText("KES 8,300")).toBeInTheDocument();
+		// Amount payable in the summary and the card payment row both show it.
+		expect(screen.getAllByText("KES 8,300").length).toBeGreaterThan(0);
 		expect(screen.getByText("Merchandise total")).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { name: "Payments" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Card")).toBeInTheDocument();
+	});
+
+	it("shows the purchased piece's image and links its name to the product", () => {
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		const image = screen.getByRole("img", { name: "Emerald Aurora dress" });
+		expect(image).toHaveAttribute("src", "https://example.test/aurora.jpg");
+		expect(
+			screen.getByRole("link", { name: "Aurora Maxi Dress" }),
+		).toHaveAttribute("href", "/products/aurora-maxi-dress");
+	});
+
+	it("falls back gracefully when a purchased piece has no image or slug", () => {
+		useSaleByReference.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: {
+				...baseSale,
+				items: baseSale.items.map((item) => ({
+					...item,
+					productSlug: null,
+					image: null,
+				})),
+			},
+		});
+
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		expect(
+			screen.getByRole("img", {
+				name: "Aurora Maxi Dress image coming soon",
+			}),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("link", { name: "Aurora Maxi Dress" }),
+		).not.toBeInTheDocument();
+		expect(screen.getByText("Aurora Maxi Dress")).toBeInTheDocument();
+	});
+
+	it("lists recorded payments with method, status and amount", () => {
+		useSaleByReference.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: {
+				...baseSale,
+				status: "PAID",
+				payments: [
+					{
+						id: "p9",
+						method: "MPESA",
+						amountMinor: 850_000,
+						status: "SUCCEEDED",
+						paidAt: "2026-12-14T06:05:00.000Z",
+						createdAt: "2026-12-14T06:05:00.000Z",
+					},
+				],
+			},
+		});
+
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		expect(screen.getByText("M-Pesa")).toBeInTheDocument();
+		expect(screen.getByText(/Succeeded/)).toBeInTheDocument();
+	});
+
+	it("shows subtotal and discount rows when a discount was applied", () => {
+		useSaleByReference.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: { ...baseSale, subtotalMinor: 900_000, discountMinor: 50_000 },
+		});
+
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		expect(screen.getByText("Subtotal")).toBeInTheDocument();
+		expect(screen.getByText("KES 9,000")).toBeInTheDocument();
+		expect(screen.getByText("Discount")).toBeInTheDocument();
+		expect(screen.getByText("-KES 500")).toBeInTheDocument();
+	});
+
+	it("nets reserved loyalty points out of the amount due on a pending purchase", () => {
+		useSaleByReference.mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: {
+				...baseSale,
+				loyaltyPointsRequested: 200,
+				loyaltyValueMinor: 20_000,
+				payments: [],
+			},
+		});
+
+		render(<CheckoutConfirmation reference={baseSale.reference} />);
+
+		// Hero panel and summary both state the reduced amount due.
+		expect(screen.getAllByText("KES 8,300").length).toBeGreaterThan(0);
+		expect(
+			screen.getByText("Loyalty points (200 pts) (reserved)"),
+		).toBeInTheDocument();
 	});
 });

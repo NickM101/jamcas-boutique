@@ -9,6 +9,7 @@ import {
 	productVariants,
 } from "@jamcas-boutique/db/schema/catalogue";
 import { inventory } from "@jamcas-boutique/db/schema/inventory";
+import { saleItems, sales } from "@jamcas-boutique/db/schema/sales";
 import { eq } from "drizzle-orm";
 
 import {
@@ -128,6 +129,17 @@ async function seedCatalogue() {
 			})
 			.returning(),
 	);
+	const blouseVariant = one(
+		await db
+			.insert(productVariants)
+			.values({
+				productId: blouse.id,
+				sku: "JB-TP-001-M-IVY",
+				size: "M",
+				colour: "Ivory",
+			})
+			.returning(),
+	);
 	await db
 		.insert(productOccasions)
 		.values({ productId: blouse.id, occasionId: casual.id });
@@ -141,6 +153,7 @@ async function seedCatalogue() {
 		dressVariant,
 		retired,
 		blouse,
+		blouseVariant,
 	};
 }
 
@@ -212,6 +225,64 @@ describe("public catalogue", () => {
 		expect(result).toEqual([]);
 	});
 
+	test("sorts by price and limits the row", async () => {
+		const fixture = await seedCatalogue();
+
+		const cheapest = await caller.catalogue.listProducts({
+			sort: "price-asc",
+		});
+		expect(cheapest.map((product) => product.id)).toEqual([
+			fixture.blouse.id,
+			fixture.dress.id,
+		]);
+
+		const priciest = await caller.catalogue.listProducts({
+			sort: "price-desc",
+		});
+		expect(priciest.map((product) => product.id)).toEqual([
+			fixture.dress.id,
+			fixture.blouse.id,
+		]);
+
+		const firstOnly = await caller.catalogue.listProducts({ limit: 1 });
+		expect(firstOnly).toHaveLength(1);
+	});
+
+	test("ranks popular products by settled sales", async () => {
+		const fixture = await seedCatalogue();
+		const sale = one(
+			await db
+				.insert(sales)
+				.values({
+					reference: "SALE-POPULAR-1",
+					idempotencyKey: "idem-popular-1",
+					channel: "POS",
+					branchId: fixture.main.id,
+					status: "COMPLETED",
+					subtotalMinor: 760_000,
+					totalMinor: 760_000,
+					amountPaidMinor: 760_000,
+				})
+				.returning(),
+		);
+		await db.insert(saleItems).values({
+			saleId: sale.id,
+			variantId: fixture.blouseVariant.id,
+			quantity: 2,
+			unitPriceMinor: 380_000,
+			lineTotalMinor: 760_000,
+			skuSnapshot: "JB-TP-001-M-IVY",
+			productNameSnapshot: "Silk Blouse",
+		});
+
+		const popular = await caller.catalogue.listProducts({ sort: "popular" });
+
+		expect(popular.map((product) => product.id)).toEqual([
+			fixture.blouse.id,
+			fixture.dress.id,
+		]);
+	});
+
 	test("returns product detail by id, slug and legacy style number", async () => {
 		const fixture = await seedCatalogue();
 
@@ -247,13 +318,33 @@ describe("public catalogue", () => {
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
 
-	test("adds per-branch availability when branchId is given", async () => {
+	test("returns per-branch availability, or the sum when no branch is chosen", async () => {
 		const fixture = await seedCatalogue();
+		const annex = await createBranch(db, "Chuka Annex");
+		await db.insert(inventory).values({
+			variantId: fixture.dressVariant.id,
+			branchId: annex.id,
+			quantityOnHand: 6,
+			quantityReserved: 1,
+		});
 
 		const withoutBranch = await caller.catalogue.getProduct({
 			id: fixture.dress.id,
 		});
-		expect(withoutBranch.variants[0]?.availability).toBeNull();
+		expect(withoutBranch.variants[0]?.availability).toEqual({
+			branchId: null,
+			onHand: 11,
+			reserved: 3,
+			available: 8,
+			byBranch: [
+				{ branchId: annex.id, branchName: "Chuka Annex", available: 5 },
+				{
+					branchId: fixture.main.id,
+					branchName: "Chuka Main",
+					available: 3,
+				},
+			],
+		});
 
 		const withBranch = await caller.catalogue.getProduct({
 			id: fixture.dress.id,
@@ -264,6 +355,13 @@ describe("public catalogue", () => {
 			onHand: 5,
 			reserved: 2,
 			available: 3,
+			byBranch: [
+				{
+					branchId: fixture.main.id,
+					branchName: "Chuka Main",
+					available: 3,
+				},
+			],
 		});
 	});
 

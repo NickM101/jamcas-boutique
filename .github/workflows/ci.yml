@@ -25,6 +25,7 @@ jobs:
     env:
       # Build-time placeholder; real values come from the deployment platform.
       NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3001
       # Database-backed package tests run against the CI service container.
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jamcas_test
     steps:

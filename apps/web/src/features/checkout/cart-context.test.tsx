@@ -2,7 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { CART_STORAGE_KEY, CartProvider, useCart } from "./cart-context";
+import {
+	CART_STORAGE_KEY,
+	CartProvider,
+	parseStoredCart,
+	useCart,
+} from "./cart-context";
 import type { AddToCartInput } from "./types";
 
 const dress: AddToCartInput = {
@@ -137,6 +142,25 @@ describe("CartProvider", () => {
 
 		expect(await screen.findByText("v1 x 1")).toBeInTheDocument();
 		expect(screen.getByTestId("count")).toHaveTextContent("1");
+	});
+
+	it("accepts older stored bags without display fields and newer ones with them", () => {
+		const withDisplay = {
+			...dress,
+			quantity: 1,
+			slug: "aurora-maxi-dress",
+			imageUrl: "https://example.com/aurora.jpg",
+			imageAlt: "Emerald maxi dress",
+		};
+
+		const legacy = { ...dress, quantity: 1 };
+		expect(parseStoredCart(JSON.stringify([legacy]))).toEqual([legacy]);
+		expect(parseStoredCart(JSON.stringify([withDisplay]))).toEqual([
+			withDisplay,
+		]);
+		expect(
+			parseStoredCart(JSON.stringify([{ ...withDisplay, slug: 42 }])),
+		).toEqual([]);
 	});
 
 	it("drops malformed stored entries instead of trusting them", () => {

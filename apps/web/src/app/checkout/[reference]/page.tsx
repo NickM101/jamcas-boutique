@@ -24,7 +24,7 @@ export default async function CheckoutConfirmationPage({
 	}
 
 	return (
-		<main className="mx-auto w-full max-w-3xl px-4 py-6">
+		<main className="mx-auto w-full max-w-6xl px-4 py-6 lg:py-10">
 			<CheckoutConfirmation reference={reference} />
 		</main>
 	);

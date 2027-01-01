@@ -4,7 +4,7 @@ import {
 	PRIORITY_FEE_MINOR,
 	reservationPriorityByReference,
 } from "./priority-db";
-import { ensureAvailableStock, saleByReference } from "./sales-db";
+import { ensureLeadBranchStock, saleByReference } from "./sales-db";
 import { reservedQuantity } from "./staff-db";
 
 /**
@@ -79,10 +79,6 @@ function localDateKey(isoInstant: string): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function escapeRegExp(value: string) {
-	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** Integer KES minor units from a `KES 8,500` / `KES 8,500.50` label. */
 function parseKes(text: string): number {
 	const match = /KES\s*([\d,]+)(?:\.(\d{2}))?/.exec(text);
@@ -135,24 +131,17 @@ async function waitForAvailability(page: Page): Promise<AvailabilityState> {
 async function bookAndPayPriorityFitting(page: Page): Promise<Booking> {
 	// The dev database persists: earlier reservations may hold all seeded
 	// stock for this variant, so top it up (audited RECEIPT) before booking.
-	await ensureAvailableStock({
+	await ensureLeadBranchStock({
 		sku: SKU,
 		branchName: MAIN_BRANCH,
-		minimum: 1,
 	});
 
 	await page.goto(`/products/${STYLE_NUMBER}`);
 	await expect(page.getByRole("heading", { name: PRODUCT_NAME })).toBeVisible();
 
-	await page
-		.getByRole("combobox", { name: "Branch" })
-		.selectOption({ label: MAIN_BRANCH });
 	await page.getByRole("button", { name: SIZE, exact: true }).click();
-	await expect(
-		page
-			.getByText(new RegExp(`\\d+ available at ${escapeRegExp(MAIN_BRANCH)}`))
-			.first(),
-	).toBeVisible();
+	await expect(page.getByText(/\d+ (left )?in stock\./).first()).toBeVisible();
+	await page.getByRole("button", { name: "Reserve for fitting" }).click();
 
 	const dateInput = page.getByLabel("Fitting date");
 	const minDate = await dateInput.getAttribute("min");
